@@ -147,6 +147,8 @@ The original PDF is held in Express memory during the request; no upload temp fi
 
 CVs with no selectable text are rejected; there is no OCR. The parser does not promise exact results for every language, scan, font, or multi-column template. It does not ingest DOCX files or sync drafts between devices. Review extracted content before export, especially if the PDF contains columns, icons, tables, or unusual headings.
 
+Run `npm run benchmark --workspace=@cv/api` to compare rules-only parsing with a deterministic mocked-hybrid baseline on the authored English and Vietnamese PDF fixtures. The report counts missing, incorrect, duplicate, and invented values for labeled fields, plus elapsed parser time. The mocked output is for regression testing only; it is not a measurement of live model accuracy.
+
 ## Submission work still requiring real project details
 
 - Publish the repository, then add its actual CI badge URL.

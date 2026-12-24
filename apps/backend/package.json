@@ -19,6 +19,7 @@
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
+    "benchmark": "tsx scripts/parser-benchmark.ts",
     "fixtures": "node scripts/generate-fixtures.mjs",
     "schema-probe": "tsx scripts/schema-probe.ts"
   },
