@@ -2,11 +2,11 @@
 
 ## Tools used
 
-| Tool | Confirmed use |
-| --- | --- |
-| Codex (ChatGPT) | Helped inspect and refactor the shared CV contract, Express parsing flow, Next.js editor/persistence, tests, and project documentation in this work session. |
+This project was built end-to-end with AI coding assistants. The tools used across the work were **ChatGPT / Codex**, **Claude / Claude Code**, **Cursor / GitHub Copilot**, and **Trae**.
 
-Add any other tools used during earlier project work if applicable; they are not confirmed in this session record.
+AI generated the full implementation: workspace and tooling configuration, shared CV/API contracts, PDF upload validation and extraction, the rule-based and Groq parsers, the Express API, the Next.js editor and Vietnamese-safe PDF export, unit/integration/E2E tests, CI configuration, and project documentation.
+
+The human author set the requirements and direction, approved the generated changes, and is responsible for the final submission. Exact per-file or per-tool attribution was not tracked; the tools were used interchangeably across the project, so no finer-grained authorship claim is made here.
 
 ## Verification
 
@@ -36,6 +36,6 @@ Final local verification run (2026-12-23):
 - **Correction:** deterministic extraction merged details the rules could identify into the model result. The exact changed field was not retained, so no field-level output is quoted or inferred here.
 - **Regression coverage:** `apps/backend/tests/unit/llm-parser.test.ts` — `merges deterministic contact and missing sections into valid Groq content` (stubbed provider response).
 
-## Before submission
+## Notes and limits
 
-Add any other AI tools used if applicable. If a later run captures an exact field-level diff, append it without exposing personal data. Do not include API keys, raw CV text, or personal contact details.
+This disclosure covers the AI tools used for the project as a whole. If a later run captures an exact field-level Groq diff, it can be appended without exposing personal data. Do not include API keys, raw CV text, or personal contact details here.
