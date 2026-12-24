@@ -69,7 +69,7 @@ This is an npm-workspaces Turborepo. `apps/frontend` and `apps/backend` run as s
 - **Hybrid extraction:** rules reliably recover common contact fields and provide an offline fallback; Groq helps with varied CV wording and section structure. Both paths are validated and can be reviewed in the UI.
 - **Strict schema:** `ParsedCvSchema` has required keys with `null` for unknown scalar values and empty arrays for missing lists. IDs are generated after parsing in `CvDocument`.
 - **PDF layout:** `unpdf` exposes text item position, size, and font information. The backend detects a wide vertical gap, groups items by line within each column, and emits the left column before the right column between full-width rows. Prominent font size and recognizable bold font names provide conservative hints for visually styled headings. This is a heuristic; unusual Canva/TopCV designs can still need user edits.
-- **Failure handling:** malformed/schema-invalid output gets one repair request. Provider rate/5xx retry has a separate short policy. Authentication, timeout, quota, schema, and network failures produce safe rule fallback and a visible warning.
+- **Failure handling:** valid JSON that fails CV schema validation gets one repair request; invalid JSON syntax falls back to rules without repair. Provider rate/5xx retry has a separate short policy. Authentication, timeout, quota, and other unrecovered failures also fall back to rules with a visible warning.
 - **Semantic checks:** date order, current/end-date consistency, email, and URLs are checked separately from JSON shape. Parse-time issues are warnings; edit-time issues are inline form errors.
 - **Persistence:** drafts are saved to versioned browser `localStorage` after a 500 ms debounce. They do not sync across browsers/devices. Version 1 drafts migrate to the current shared shape.
 - **PDF export:** `@react-pdf/renderer` renders edited state directly in the browser. Static Noto Sans font files support Vietnamese glyphs; no screenshot-based PDF export is used.
@@ -138,6 +138,8 @@ The upload request goes from the browser directly to Render. Vercel documents a 
 Render Free services can spin down after 15 minutes without inbound traffic and take about a minute to spin back up. The frontend calls `/health` in the background on first load and at most once per ten minutes per tab, then waits for the health request before sending a parse request. A failed warm-up does not block the upload. The parse request has a 120-second timeout and is not automatically retried. See [Render free service limits](https://render.com/docs/free) and [Render health checks](https://render.com/docs/health-checks).
 
 ## Privacy and limits
+
+For internal use with real CVs, leave `GROQ_API_KEY` unset until the organization approves provider processing. Use the organization’s existing access controls for both the website and API; the browser origin allowlist is not an access control for the API. Use **Upload new CV** and confirm to clear the saved draft on that browser, or clear the site’s data in browser settings.
 
 The original PDF is held in Express memory during the request; no upload temp file is written. If `GROQ_API_KEY` is set, extracted CV text is sent to Groq for parsing. Never use the app with a key you have not configured yourself, and do not put provider keys in `NEXT_PUBLIC_*` variables. The browser draft stays in that browser's `localStorage`. API logs contain safe failure codes rather than CV text or provider response bodies.
 

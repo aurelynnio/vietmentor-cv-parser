@@ -67,6 +67,8 @@ afterEach(() => {
 
 describe('POST /api/parse integration', () => {
   it('uploads, extracts, and returns parsed CV data for the English fixture', async () => {
+    const providerFetch = vi.fn<typeof fetch>().mockRejectedValue(new Error('Unexpected provider request'));
+    vi.stubGlobal('fetch', providerFetch);
     const response = await send(
       makeRequest(pdfFile('sample-cv-en.pdf', readFixture('sample-cv-en.pdf'))),
     );
@@ -98,6 +100,7 @@ describe('POST /api/parse integration', () => {
     expect(data.meta.pageCount).toBe(1);
     expect(Number.isNaN(Date.parse(data.meta.parsedAt))).toBe(false);
     expect(meta.rawTextLength).toBeGreaterThan(500);
+    expect(providerFetch).not.toHaveBeenCalled();
   });
 
   it('returns parsed Vietnamese content with diacritics intact', async () => {
