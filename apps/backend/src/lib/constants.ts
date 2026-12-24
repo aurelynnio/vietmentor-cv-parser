@@ -1,0 +1,1 @@
+export const LOW_TEXT_WARNING_THRESHOLD = 50;
