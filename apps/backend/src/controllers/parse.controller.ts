@@ -1,0 +1,51 @@
+import type { RequestHandler } from 'express';
+import {
+  FILE_ERROR_MESSAGES,
+  type ApiErrorEnvelope,
+  type ParseSuccessEnvelope,
+} from '@cv/contracts';
+import { PdfExtractionError } from '../lib/pdf-extract';
+import { ApiError } from '../http/api-error';
+import { parseUploadedPdf } from '../services/parse-cv.service';
+
+function sendError(
+  response: Parameters<RequestHandler>[1],
+  code: string,
+  message: string,
+  status: number,
+): void {
+  const payload: ApiErrorEnvelope = { error: { code, message } };
+  response.status(status).json(payload);
+}
+
+export const parseController: RequestHandler = async (
+  request,
+  response,
+  next,
+) => {
+  const file = request.file;
+  if (!file) {
+    sendError(response, 'MISSING_FILE', FILE_ERROR_MESSAGES.MISSING_FILE, 400);
+    return;
+  }
+
+  try {
+    const result = await parseUploadedPdf(file);
+    const payload: ParseSuccessEnvelope = {
+      data: result.data,
+      meta: { rawTextLength: result.rawTextLength },
+    };
+    response.json(payload);
+  } catch (error) {
+    if (error instanceof ApiError) {
+      sendError(response, error.code, error.message, error.status);
+      return;
+    }
+    if (error instanceof PdfExtractionError) {
+      sendError(response, error.code, error.message, 422);
+      return;
+    }
+
+    next(error);
+  }
+};
