@@ -46,6 +46,8 @@ Environment variables:
 | `TRUST_PROXY_HOPS` | Trusted proxy hops for request IPs; use `0` locally and `1` on Render. |
 | `NEXT_PUBLIC_API_URL` | Public Express API origin compiled into the Next.js frontend at build time. Set it before the Vercel build. |
 
+The backend exits at startup when an explicitly configured port, proxy hop count, or provider timeout is malformed. Empty optional provider credentials remain valid and select offline rules mode.
+
 Groq documents `openai/gpt-oss-120b` as supporting strict JSON Schema outputs and low/medium/high reasoning effort. This app asks for low reasoning effort and validates the returned JSON with the shared Zod schema. See [Groq model docs](https://console.groq.com/docs/model/openai/gpt-oss-120b), [Structured Outputs requirements](https://console.groq.com/docs/structured-outputs), and [reasoning controls](https://console.groq.com/docs/api-reference).
 
 ## Architecture and data flow
