@@ -1,0 +1,196 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ParsedCvSchema, createEmptyContent, validateCvContentSemantics } from '@cv/contracts';
+import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
+import { getLlmConfig, parseCvWithLlm, type LlmConfig } from '../../src/lib/parser/llm-parser';
+import { sanitizeLlmContent } from '../../src/lib/parser/sanitize';
+import { normalizeLlmContent } from '../../src/lib/parser/llm/normalize';
+import { LLM_FALLBACK_WARNING, LLM_PARTIAL_WARNING, parseCvText } from '../../src/lib/parser/index';
+import { extractPdfText } from '../../src/lib/pdf-extract';
+
+const fixturesDir = path.join(process.cwd(), 'tests', 'fixtures');
+const config: LlmConfig = { apiKey: 'test-key', baseUrl: 'https://api.groq.test/v1', model: 'openai/gpt-oss-120b', timeoutMs: 500 };
+const validParsedCv = ParsedCvSchema.parse({
+  contact: { fullName: 'Lê Minh Khôi', headline: 'Kỹ sư phần mềm', email: 'khoi@example.com', phone: '+84 900 000 000', location: 'Đắk Lắk', links: [{ label: 'GitHub', url: 'github.com/leminhkhoi' }], otherDetails: ['Zalo: 0900000000'] },
+  summary: 'Kỹ sư phần mềm.',
+  experience: [{ company: 'Công ty Ví Dụ', role: 'Kỹ sư phần mềm', location: 'TP. Hồ Chí Minh', startDate: 'Tháng 3/2024', endDate: null, isCurrent: true, highlights: ['Xây dựng hệ thống web.'] }],
+  education: [{ institution: 'Đại học Bách khoa', degree: 'Kỹ sư', fieldOfStudy: 'Công nghệ thông tin', location: 'TP. Hồ Chí Minh', startDate: '2018', endDate: '2022', isCurrent: false, gpa: '3.6/4.0', details: ['Đồ án tốt nghiệp'] }],
+  skills: [{ category: 'Ngôn ngữ', items: ['TypeScript', 'Python'] }],
+  projects: [{ name: 'CV Studio', role: 'Developer', description: 'Công cụ phân tích CV.', technologies: ['Next.js'], highlights: ['Tạo bản xem trước.'], url: 'github.com/leminhkhoi/cv-studio', startDate: '2024', endDate: null, isCurrent: true }],
+  additionalSections: [{ title: 'Certifications', items: ['AWS Cloud Practitioner'] }],
+});
+
+function jsonResponse(content: string, status = 200, headers?: Record<string, string>): Response {
+  return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status, headers });
+}
+const asFetch = (fn: (input: string | URL, init?: RequestInit) => Promise<Response>): typeof fetch => fn as typeof fetch;
+
+async function readFixture(name: string): Promise<Uint8Array> {
+  return new Uint8Array(fs.readFileSync(path.join(fixturesDir, name)));
+}
+
+async function makePdfWithContactLink(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage();
+  page.drawText('Jane Doe jane@example.com', { x: 50, y: 770, size: 12 });
+  const annotation = doc.context.obj({
+    Type: PDFName.of('Annot'),
+    Subtype: PDFName.of('Link'),
+    Rect: [50, 760, 180, 780],
+    Border: [0, 0, 0],
+    A: { Type: PDFName.of('Action'), S: PDFName.of('URI'), URI: PDFString.of('https://jane.example.com') },
+  });
+  page.node.addAnnot(doc.context.register(annotation));
+  return new Uint8Array(await doc.save());
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('Groq configuration', () => {
+  it('uses only GROQ_API_KEY and a configurable model', () => {
+    expect(getLlmConfig({})).toBeNull();
+    expect(getLlmConfig({ LLM_API_KEY: 'old-key' })).toBeNull();
+    expect(getLlmConfig({ GROQ_API_KEY: 'key', GROQ_MODEL: 'model-x', LLM_TIMEOUT_MS: '9000' })).toMatchObject({ apiKey: 'key', model: 'model-x', timeoutMs: 9000, baseUrl: 'https://api.groq.com/openai/v1' });
+  });
+  it('uses the strict-schema default model and caps timeout', () => {
+    expect(getLlmConfig({ GROQ_API_KEY: 'key', LLM_TIMEOUT_MS: '999999' })).toMatchObject({ model: 'openai/gpt-oss-120b', timeoutMs: 60000 });
+  });
+});
+
+describe('Groq structured extraction', () => {
+  it('sends strict JSON Schema and validates the returned document', async () => {
+    let request: RequestInit | undefined;
+    const fetchImpl = asFetch(async (_input, init) => { request = init; return jsonResponse(JSON.stringify(validParsedCv)); });
+    const result = await parseCvWithLlm('CV text', config, { fetchImpl });
+    expect(result.contact.fullName).toBe('Lê Minh Khôi');
+    expect(result.additionalSections[0]?.title).toBe('Certifications');
+    const body = JSON.parse(String(request?.body)) as { model: string; temperature: number; response_format: { type: string; json_schema: { strict: boolean; schema: { additionalProperties?: boolean } } } };
+    expect(body).toMatchObject({ model: config.model, temperature: 0, response_format: { type: 'json_schema', json_schema: { strict: true, schema: { additionalProperties: false } } } });
+    expect(new Headers(request?.headers).get('authorization')).toBe('Bearer test-key');
+  });
+
+  it('repairs schema failures once with paths and the invalid output', async () => {
+    const outputs = ['{"contact":{}}', JSON.stringify(validParsedCv)];
+    const prompts: string[] = [];
+    const fetchImpl = asFetch(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { messages: Array<{ content: string }> };
+      prompts.push(body.messages[1]?.content ?? '');
+      return jsonResponse(outputs.shift() ?? '');
+    });
+    await expect(parseCvWithLlm('Original CV facts', config, { fetchImpl, sleep: async () => {} })).resolves.toEqual(validParsedCv);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain('contact.fullName');
+    expect(prompts[1]).toContain('Prior invalid JSON output');
+    expect(prompts[1]).toContain('Original CV facts');
+  });
+
+  it('does not spend a repair attempt on unrecoverable syntax failures', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse('not JSON'));
+
+    await expect(parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }))
+      .rejects.toMatchObject({ code: 'syntax' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('salvages surrounding text while still requiring the shared schema', async () => {
+    const fetchImpl = asFetch(async () => jsonResponse(`Here is the result:\n${JSON.stringify(validParsedCv)}\nDone.`));
+    await expect(parseCvWithLlm('CV', config, { fetchImpl })).resolves.toMatchObject({ summary: 'Kỹ sư phần mềm.' });
+  });
+
+  it('retries 429 briefly and does not leak provider text', async () => {
+    let calls = 0;
+    const sleeps: number[] = [];
+    const fetchImpl = asFetch(async () => {
+      calls += 1;
+      if (calls === 1) return new Response(JSON.stringify({ error: { message: 'private body' } }), { status: 429, headers: { 'retry-after': '1' } });
+      return jsonResponse(JSON.stringify(validParsedCv));
+    });
+    await expect(parseCvWithLlm('CV', config, { fetchImpl, sleep: async (ms) => { sleeps.push(ms); } })).resolves.toBeDefined();
+    expect(calls).toBe(2);
+    expect(sleeps).toEqual([1000]);
+  });
+
+  it('maps authentication failure to a safe error without retrying', async () => {
+    const fetchImpl = asFetch(async () => new Response(JSON.stringify({ error: { message: 'private provider response' } }), { status: 401 }));
+    await expect(parseCvWithLlm('Private CV text', config, { fetchImpl, sleep: async () => {} })).rejects.toMatchObject({ code: 'auth', message: expect.not.stringContaining('private provider response') });
+  });
+});
+
+describe('parser orchestration and sanitation', () => {
+  it('reports semantic date and current/end-date inconsistencies without rejecting the CV shape', () => {
+    const content = createEmptyContent();
+    content.experience.push({ id: 'exp-1', role: 'Engineer', company: '', location: '', startDate: '2024', endDate: '2022', isCurrent: true, highlights: [] });
+    const issues = validateCvContentSemantics(content, 'parse');
+    expect(issues.map((issue) => issue.message)).toContain('This entry is marked as current but has an end date.');
+    expect(issues.every((issue) => issue.severity === 'warning')).toBe(true);
+  });
+
+  it('uses rules offline and keeps certifications and language sections', async () => {
+    const text = 'Nguyễn Minh An\nEMAIL: an@example.com\nGIỚI THIỆU\nKỹ sư phần mềm.\nKINH NGHIỆM\nBackend Engineer | Example | 01/2020 – nay\n• Built APIs\nCHỨNG CHỈ\nAWS Cloud Practitioner\nNGOẠI NGỮ\nTiếng Anh: IELTS 7.5';
+    const result = await parseCvText(text, {});
+    expect(result.method).toBe('rules');
+    expect(result.content.experience[0]?.isCurrent).toBe(true);
+    expect(result.content.additionalSections.map((item) => item.title)).toContain('CHỨNG CHỈ');
+    expect(result.content.additionalSections.flatMap((item) => item.items)).toContain('Tiếng Anh: IELTS 7.5');
+    expect(result.sectionReview).toHaveLength(7);
+  });
+
+  it('merges deterministic contact and missing sections into valid Groq content', async () => {
+    const text = (await extractPdfText(await readFixture('sample-cv-en.pdf'))).text;
+    const sparse = { ...validParsedCv, contact: { ...validParsedCv.contact, email: null, phone: null }, projects: [], skills: [] };
+    const fetchImpl = asFetch(async () => jsonResponse(JSON.stringify(sparse)));
+    vi.stubGlobal('fetch', fetchImpl);
+    const result = await parseCvText(text, { GROQ_API_KEY: 'test-key' });
+    expect(result.method).toBe('groq+rules');
+    expect(result.content.contact.email).toBe('alex.morgan@example.com');
+    expect(result.content.projects.length).toBeGreaterThan(0);
+    expect(result.warnings).toContain(LLM_PARTIAL_WARNING);
+  });
+
+  it('falls back on a provider failure and emits a review warning', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('fetch', asFetch(async () => new Response('unavailable', { status: 503 })));
+    const text = (await extractPdfText(await readFixture('sample-cv-en.pdf'))).text;
+    const result = await parseCvText(text, { GROQ_API_KEY: 'test-key' });
+    expect(result.method).toBe('rules-fallback');
+    expect(result.warnings).toContain(LLM_FALLBACK_WARNING);
+    expect(result.content.experience.length).toBeGreaterThan(0);
+  });
+
+  it('filters out ungrounded links and merges education details as a list', () => {
+    const parsed = normalizeLlmContent({ ...validParsedCv, contact: { ...validParsedCv.contact, links: [{ label: 'Website', url: 'body.example.com' }] }, education: [
+      { institution: 'Example University', degree: 'BSc', fieldOfStudy: 'CS', location: null, startDate: '2020', endDate: '2022', isCurrent: false, gpa: null, details: ['Thesis'] },
+      { institution: 'Example University', degree: null, fieldOfStudy: null, location: null, startDate: null, endDate: null, isCurrent: false, gpa: null, details: ['Honors'] },
+    ] });
+    const safe = sanitizeLlmContent(parsed, 'Jane Doe\nEmail: jane@example.com\nExperience\nUsed body.example.com in a project.');
+    expect(safe.contact.links).toEqual([]);
+    expect(safe.education).toHaveLength(1);
+    expect(safe.education[0]?.details).toEqual(['Thesis', 'Honors']);
+  });
+});
+
+describe('PDF fixtures', () => {
+  it('extracts Vietnamese columns without interleaving the sidebar and main column', async () => {
+    const extracted = await extractPdfText(await readFixture('sample-cv-messy.pdf'));
+    expect(extracted.text).toContain('CHỨNG CHỈ');
+    expect(extracted.text).toContain('KINH NGHIỆM LÀM VIỆC');
+    expect(extracted.text.indexOf('CHỨNG CHỈ')).toBeLessThan(extracted.text.indexOf('KINH NGHIỆM LÀM VIỆC'));
+    expect(extracted.links).toEqual([]);
+  });
+
+  it('extracts Vietnamese accents and preserved date text', async () => {
+    const extracted = await extractPdfText(await readFixture('sample-cv-vi.pdf'));
+    expect(extracted.text).toContain('Nguyễn Thị Minh Anh');
+    expect(extracted.text).toContain('Tháng 3/2022 - Hiện tại');
+    expect(extracted.text).toContain('CHỨNG CHỈ & NĂNG LỰC KHÁC');
+  });
+
+  it('extracts only contact-area link annotations from the first page', async () => {
+    const extracted = await extractPdfText(await makePdfWithContactLink());
+    expect(extracted.links).toContain('https://jane.example.com/');
+  });
+});
