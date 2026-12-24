@@ -5,6 +5,7 @@ export type LlmParseErrorCode =
   | 'rate_limit'
   | 'timeout'
   | 'payload_too_large'
+  | 'cancelled'
   | 'transient'
   | 'other';
 

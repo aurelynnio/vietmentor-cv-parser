@@ -109,9 +109,58 @@ describe('Groq structured extraction', () => {
       if (calls === 1) return new Response(JSON.stringify({ error: { message: 'private body' } }), { status: 429, headers: { 'retry-after': '1' } });
       return jsonResponse(JSON.stringify(validParsedCv));
     });
-    await expect(parseCvWithLlm('CV', config, { fetchImpl, sleep: async (ms) => { sleeps.push(ms); } })).resolves.toBeDefined();
+    await expect(parseCvWithLlm('CV', { ...config, timeoutMs: 2_000 }, { fetchImpl, sleep: async (ms) => { sleeps.push(ms); } })).resolves.toBeDefined();
     expect(calls).toBe(2);
     expect(sleeps).toEqual([1000]);
+  });
+
+  it('does not retry when Retry-After exceeds the shared provider budget', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{}', {
+      status: 429,
+      headers: { 'retry-after': '1' },
+    }));
+    const sleep = vi.fn(async () => {});
+
+    await expect(parseCvWithLlm('CV', { ...config, timeoutMs: 50 }, {
+      fetchImpl: asFetch(fetchImpl),
+      sleep,
+    })).rejects.toMatchObject({ code: 'timeout' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('ends provider retries when the delay outlasts the shared budget', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{}', {
+      status: 429,
+      headers: { 'retry-after': '0.01' },
+    }));
+    const sleep = vi.fn(() => new Promise<void>(() => {}));
+
+    await expect(parseCvWithLlm('CV', { ...config, timeoutMs: 50 }, {
+      fetchImpl: asFetch(fetchImpl),
+      sleep,
+    })).rejects.toMatchObject({ code: 'timeout' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sleep).toHaveBeenCalledOnce();
+  });
+
+  it('cancels a pending provider request when the client signal aborts', async () => {
+    const controller = new AbortController();
+    let started!: () => void;
+    const requestStarted = new Promise<void>((resolve) => { started = resolve; });
+    const fetchImpl = asFetch((_input, init) => new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal;
+      started();
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }));
+    const pending = parseCvWithLlm('CV', config, {
+      fetchImpl,
+      signal: controller.signal,
+    });
+
+    await requestStarted;
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ code: 'cancelled' });
   });
 
   it('maps authentication failure to a safe error without retrying', async () => {

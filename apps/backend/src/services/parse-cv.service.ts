@@ -12,6 +12,7 @@ import { ApiError } from '../http/api-error';
 
 export async function parseUploadedPdf(
   file: Express.Multer.File,
+  signal?: AbortSignal,
 ): Promise<{ data: CVData; rawTextLength: number }> {
   const metaResult = validateFileMeta({
     name: file.originalname,
@@ -43,6 +44,7 @@ export async function parseUploadedPdf(
     process.env,
     extracted.links,
     extracted.visualHeadingHints,
+    signal,
   );
   const warnings = Array.from(new Set([...extracted.warnings, ...parsed.warnings]));
   const data: CVData = {

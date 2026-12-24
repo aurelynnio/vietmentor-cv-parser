@@ -180,6 +180,7 @@ export async function parseCvText(
   env: Record<string, string | undefined> = process.env,
   annotatedLinks: string[] = [],
   visualHeadingHints: string[] = [],
+  signal?: AbortSignal,
 ): Promise<ParseCvResult> {
   const rules = parseCvWithRules(text, visualHeadingHints);
   for (const url of annotatedLinks) {
@@ -191,7 +192,7 @@ export async function parseCvText(
   if (!config) return finish(rules.content, text, 'rules', []);
 
   try {
-    const parsed = normalizeLlmContent(await parseCvWithLlm(text, config));
+    const parsed = normalizeLlmContent(await parseCvWithLlm(text, config, { signal }));
     const sanitized = sanitizeLlmContent(parsed, text, annotatedLinks);
     const content = mergeDeterministicContent(sanitized, rules.content);
     const method: ParserUsed = JSON.stringify(content) === JSON.stringify(sanitized) ? 'groq' : 'groq+rules';
@@ -208,6 +209,7 @@ export async function parseCvText(
     return finish(content, text, method, warnings, contactMismatches);
   } catch (error) {
     const failure = error instanceof LlmParseError ? error : new LlmParseError('Groq request failed safely.', 'other');
+    if (failure.code === 'cancelled') throw failure;
     console.warn(`[parser] Groq parsing unavailable (${failure.code}); using rule-based fallback.`);
     const warning = failure.code === 'payload_too_large' ? LLM_PAYLOAD_WARNING : LLM_FALLBACK_WARNING;
     return finish(rules.content, text, 'rules-fallback', [warning]);

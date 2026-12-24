@@ -33,6 +33,7 @@ const groqResponseSchema = z
 export interface GroqRequestOptions {
   fetchImpl?: typeof fetch;
   sleep?: (milliseconds: number) => Promise<void>;
+  signal?: AbortSignal;
 }
 
 function buildPrompt(cvText: string): string {
@@ -129,6 +130,36 @@ async function defaultSleep(milliseconds: number): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 }
 
+function abortError(signal: AbortSignal): LlmParseError {
+  return signal.reason instanceof Error && signal.reason.name === 'AbortError'
+    ? new LlmParseError('Groq request was cancelled.', 'cancelled')
+    : new LlmParseError('Groq request timed out.', 'timeout');
+}
+
+async function sleepWithinBudget(
+  milliseconds: number,
+  deadline: number,
+  options: Required<GroqRequestOptions>,
+): Promise<void> {
+  const remainingMs = Math.ceil(deadline - performance.now());
+  if (options.signal.aborted) throw abortError(options.signal);
+  if (milliseconds >= remainingMs) {
+    throw new LlmParseError('Groq request budget was exhausted.', 'timeout');
+  }
+  const timeoutSignal = AbortSignal.timeout(remainingMs);
+  const signal = AbortSignal.any([options.signal, timeoutSignal]);
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(abortError(signal));
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    await Promise.race([options.sleep(milliseconds), aborted]);
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+  }
+}
+
 async function readProviderError(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json();
@@ -165,6 +196,7 @@ async function requestOnce(
   prompt: string,
   config: LlmConfig,
   fetchImpl: typeof fetch,
+  signal: AbortSignal,
 ): Promise<string> {
   let response: Response;
   try {
@@ -192,10 +224,13 @@ async function requestOnce(
           },
         },
       }),
-      signal: AbortSignal.timeout(config.timeoutMs),
+      signal,
     });
   } catch (error) {
-    if (isAbortError(error)) {
+    if (signal.aborted && signal.reason instanceof Error && signal.reason.name === 'AbortError') {
+      throw new LlmParseError('Groq request was cancelled.', 'cancelled');
+    }
+    if (isAbortError(error) || signal.aborted) {
       throw new LlmParseError('Groq request timed out.', 'timeout');
     }
     throw new LlmParseError('Could not connect to Groq.', 'transient');
@@ -233,10 +268,18 @@ async function requestWithProviderRetry(
   prompt: string,
   config: LlmConfig,
   options: Required<GroqRequestOptions>,
+  deadline: number,
 ): Promise<string> {
   for (let attempt = 1; attempt <= MAX_PROVIDER_ATTEMPTS; attempt += 1) {
+    if (options.signal.aborted) {
+      throw new LlmParseError('Groq request was cancelled.', 'cancelled');
+    }
+    const remainingMs = Math.ceil(deadline - performance.now());
+    if (remainingMs <= 0) throw new LlmParseError('Groq request budget was exhausted.', 'timeout');
+    const timeoutSignal = AbortSignal.timeout(Math.min(config.timeoutMs, remainingMs));
+    const signal = AbortSignal.any([options.signal, timeoutSignal]);
     try {
-      return await requestOnce(prompt, config, options.fetchImpl);
+      return await requestOnce(prompt, config, options.fetchImpl, signal);
     } catch (error) {
       if (!(error instanceof LlmParseError)) {
         throw new LlmParseError('Groq request failed unexpectedly.', 'other');
@@ -247,7 +290,10 @@ async function requestWithProviderRetry(
       const retryAfter = error.retryAfterMs;
       if (retryAfter !== undefined && retryAfter > MAX_RETRY_AFTER_MS) throw error;
       const backoff = retryAfter ?? DEFAULT_RETRY_DELAYS_MS[attempt - 1];
-      await options.sleep(backoff);
+      if (backoff >= Math.ceil(deadline - performance.now())) {
+        throw new LlmParseError('Groq request budget was exhausted.', 'timeout');
+      }
+      await sleepWithinBudget(backoff, deadline, options);
     }
   }
   throw new LlmParseError('Groq request attempts were exhausted.', 'other');
@@ -261,9 +307,11 @@ export async function parseCvWithLlm(
   const options: Required<GroqRequestOptions> = {
     fetchImpl: requestOptions.fetchImpl ?? fetch,
     sleep: requestOptions.sleep ?? defaultSleep,
+    signal: requestOptions.signal ?? new AbortController().signal,
   };
 
-  const firstOutput = await requestWithProviderRetry(buildPrompt(cvText), config, options);
+  const deadline = performance.now() + config.timeoutMs;
+  const firstOutput = await requestWithProviderRetry(buildPrompt(cvText), config, options, deadline);
   try {
     return parseModelOutput(firstOutput);
   } catch (error) {
@@ -273,6 +321,7 @@ export async function parseCvWithLlm(
       buildRepairPrompt(cvText, error.rawOutput ?? firstOutput, issues),
       config,
       options,
+      deadline,
     );
     try {
       return parseModelOutput(repairedOutput);

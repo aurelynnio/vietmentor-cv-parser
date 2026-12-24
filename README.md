@@ -40,7 +40,7 @@ Environment variables:
 | --- | --- |
 | `GROQ_API_KEY` | Server-only Groq credential; empty means offline rules mode. |
 | `GROQ_MODEL` | Structured-output model; defaults to `openai/gpt-oss-120b`. |
-| `LLM_TIMEOUT_MS` | Per-request timeout, default 15 seconds and capped at 60 seconds. |
+| `LLM_TIMEOUT_MS` | Total provider-work budget for attempts, retries, and schema repair, default 15 seconds and capped at 60 seconds. |
 | `PORT` / `API_PORT` | Express port; host `PORT` takes precedence, local default is 3001. |
 | `FRONTEND_URLS` | Comma-separated exact browser origins allowed by Express CORS. Do not use `*`. |
 | `TRUST_PROXY_HOPS` | Trusted proxy hops for request IPs; use `0` locally and `1` on Render. |

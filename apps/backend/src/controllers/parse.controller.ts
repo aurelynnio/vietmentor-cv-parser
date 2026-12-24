@@ -29,14 +29,21 @@ export const parseController: RequestHandler = async (
     return;
   }
 
+  const abortController = new AbortController();
+  request.once('aborted', () => abortController.abort());
+  response.once('close', () => {
+    if (!response.writableEnded) abortController.abort();
+  });
+
   try {
-    const result = await parseUploadedPdf(file);
+    const result = await parseUploadedPdf(file, abortController.signal);
     const payload: ParseSuccessEnvelope = {
       data: result.data,
       meta: { rawTextLength: result.rawTextLength },
     };
     response.json(payload);
   } catch (error) {
+    if (abortController.signal.aborted) return;
     if (error instanceof ApiError) {
       sendError(response, error.code, error.message, error.status);
       return;
