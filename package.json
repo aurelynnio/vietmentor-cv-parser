@@ -1,0 +1,30 @@
+{
+  "name": "cv-studio",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "npm@11.10.0",
+  "workspaces": [
+    "packages/contracts",
+    "apps/backend",
+    "apps/frontend"
+  ],
+  "engines": {
+    "node": ">=22 <26"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:api": "turbo run dev --filter=@cv/api",
+    "dev:web": "turbo run dev --filter=@cv/web",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:unit": "turbo run test:unit",
+    "test:integration": "turbo run test:integration --filter=@cv/api",
+    "test:e2e": "turbo run test:e2e --filter=@cv/web",
+    "build": "turbo run build",
+    "fixtures": "turbo run fixtures --filter=@cv/api"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.17"
+  }
+}
