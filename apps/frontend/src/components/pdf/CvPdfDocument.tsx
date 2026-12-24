@@ -298,6 +298,7 @@ function nonEmptyEducation(items: EducationItem[]): EducationItem[] {
       hasText(item.institution) ||
       hasText(item.degree) ||
       hasText(item.fieldOfStudy) ||
+      hasText(item.location) ||
       hasText(item.startDate) ||
       hasText(item.endDate) ||
       hasText(item.gpa) ||
@@ -437,7 +438,10 @@ export function CvPdfDocument({
             <Text style={styles.sectionTitle}>Education</Text>
             {education.map((item, index) => {
               const dateRange = formatDateRange(item.startDate, item.endDate, item.isCurrent);
-              const degreeLine = joinParts([item.degree, item.fieldOfStudy], ' — ');
+              const degreeLine = joinParts([
+                joinParts([item.degree, item.fieldOfStudy], ' — '),
+                item.location,
+              ]);
               const gpaText = hasText(item.gpa)
                 ? /^gpa\b/i.test(item.gpa.trim())
                   ? item.gpa

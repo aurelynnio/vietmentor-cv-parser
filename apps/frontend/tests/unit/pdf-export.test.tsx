@@ -4,7 +4,7 @@ import { renderToBuffer } from '@react-pdf/renderer';
 import { extractText } from 'unpdf';
 import { describe, expect, it } from 'vitest';
 import { buildPdfFilename, CvPdfDocument } from '@/components/pdf/CvPdfDocument';
-import { createEmptyContent, type CVData } from '@cv/contracts';
+import { createEmptyContent, createEmptyEducation, type CVData } from '@cv/contracts';
 
 const fontsDir = path.join(process.cwd(), 'public', 'fonts');
 const fontSources = {
@@ -126,6 +126,19 @@ describe('CV PDF export', () => {
 
     expect(fs.existsSync(fontSources.regular)).toBe(true);
     expect(fs.existsSync(fontSources.bold)).toBe(true);
+  });
+
+  it('exports education locations, including location-only entries', async () => {
+    const data = makeSampleCv();
+    data.education = [
+      { ...data.education[0], location: 'Da Nang Campus' },
+      { ...createEmptyEducation(), location: 'Hue Campus' },
+    ];
+    const buffer = await renderToBuffer(<CvPdfDocument data={data} fontSources={fontSources} />);
+    const extracted = await extractText(new Uint8Array(buffer), { mergePages: true });
+
+    expect(extracted.text).toContain('Da Nang Campus');
+    expect(extracted.text).toContain('Hue Campus');
   });
 
   it('omits completely empty sections from the exported PDF', async () => {
