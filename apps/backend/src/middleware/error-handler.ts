@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
 import { API_ERROR_MESSAGES, type ApiErrorEnvelope } from '@cv/contracts';
+import { logParseRequest } from '../http/request-diagnostics';
 
 export const errorHandler: ErrorRequestHandler = (
   error: unknown,
@@ -13,7 +14,7 @@ export const errorHandler: ErrorRequestHandler = (
   }
 
   const errorName = error instanceof Error ? error.name : 'UnknownError';
-  console.error(`[api] Unexpected request error (${errorName})`);
+  logParseRequest(response, { status: 500, errorCode: errorName });
   const payload: ApiErrorEnvelope = {
     error: {
       code: 'INTERNAL_ERROR',

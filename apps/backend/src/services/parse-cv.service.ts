@@ -9,16 +9,20 @@ import { extractPdfText } from '../lib/pdf-extract';
 import { parseCvText } from '../lib/parser/index';
 import { isLikelyMultiCvDocument } from '../lib/parser/sections';
 import { ApiError } from '../http/api-error';
+import { recordStage, type RequestDiagnostics } from '../http/request-diagnostics';
 
 export async function parseUploadedPdf(
   file: Express.Multer.File,
   signal?: AbortSignal,
+  diagnostics?: RequestDiagnostics,
 ): Promise<{ data: CVData; rawTextLength: number }> {
+  const validationStartedAt = performance.now();
   const metaResult = validateFileMeta({
     name: file.originalname,
     type: file.mimetype,
     size: file.size,
   });
+  recordStage(diagnostics, 'validation', validationStartedAt);
   if (!metaResult.ok) {
     throw new ApiError(metaResult.code, metaResult.message, metaResult.status);
   }
@@ -31,7 +35,13 @@ export async function parseUploadedPdf(
     );
   }
 
-  const extracted = await extractPdfText(file.buffer);
+  const extractionStartedAt = performance.now();
+  let extracted: Awaited<ReturnType<typeof extractPdfText>>;
+  try {
+    extracted = await extractPdfText(file.buffer);
+  } finally {
+    recordStage(diagnostics, 'extraction', extractionStartedAt);
+  }
   if (isLikelyMultiCvDocument(extracted.text)) {
     throw new ApiError(
       'MULTI_CV_DOCUMENT',
@@ -39,13 +49,23 @@ export async function parseUploadedPdf(
       422,
     );
   }
-  const parsed = await parseCvText(
-    extracted.text,
-    process.env,
-    extracted.links,
-    extracted.visualHeadingHints,
-    signal,
-  );
+  const parsingStartedAt = performance.now();
+  let parsed: Awaited<ReturnType<typeof parseCvText>>;
+  try {
+    parsed = await parseCvText(
+      extracted.text,
+      process.env,
+      extracted.links,
+      extracted.visualHeadingHints,
+      signal,
+    );
+  } finally {
+    recordStage(diagnostics, 'parsing', parsingStartedAt);
+  }
+  if (diagnostics) {
+    diagnostics.parseMethod = parsed.method;
+    diagnostics.fallbackReason = parsed.fallbackReason;
+  }
   const warnings = Array.from(new Set([...extracted.warnings, ...parsed.warnings]));
   const data: CVData = {
     ...parsed.content,

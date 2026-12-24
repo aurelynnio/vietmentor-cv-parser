@@ -67,6 +67,7 @@ afterEach(() => {
 
 describe('POST /api/parse integration', () => {
   it('uploads, extracts, and returns parsed CV data for the English fixture', async () => {
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
     const providerFetch = vi.fn<typeof fetch>().mockRejectedValue(new Error('Unexpected provider request'));
     vi.stubGlobal('fetch', providerFetch);
     const response = await send(
@@ -101,6 +102,21 @@ describe('POST /api/parse integration', () => {
     expect(Number.isNaN(Date.parse(data.meta.parsedAt))).toBe(false);
     expect(meta.rawTextLength).toBeGreaterThan(500);
     expect(providerFetch).not.toHaveBeenCalled();
+    const event = JSON.parse(String(log.mock.calls[0]?.[0]));
+    expect(event).toMatchObject({
+      event: 'parse.request',
+      status: 200,
+      parseMethod: 'rules',
+      stagesMs: {
+        upload: expect.any(Number),
+        validation: expect.any(Number),
+        extraction: expect.any(Number),
+        parsing: expect.any(Number),
+      },
+    });
+    expect(response.headers['x-request-id']).toBe(event.requestId);
+    expect(JSON.stringify(event)).not.toContain('sample-cv-en.pdf');
+    expect(JSON.stringify(event)).not.toContain('Alex Morgan');
   });
 
   it('returns parsed Vietnamese content with diacritics intact', async () => {
@@ -176,6 +192,7 @@ describe('POST /api/parse integration', () => {
   });
 
   it('returns 400 INVALID_FILE_TYPE for a non-PDF file', async () => {
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const response = await send(
       makeRequest(
         pdfFile('notes.txt', new TextEncoder().encode('hello'), 'text/plain'),
@@ -187,6 +204,14 @@ describe('POST /api/parse integration', () => {
       code: 'INVALID_FILE_TYPE',
       message: 'Only PDF files (.pdf) are supported.',
     });
+    const event = JSON.parse(String(log.mock.calls[0]?.[0]));
+    expect(event).toMatchObject({
+      event: 'parse.request',
+      status: 400,
+      errorCode: 'INVALID_FILE_TYPE',
+      stagesMs: { upload: expect.any(Number), validation: expect.any(Number) },
+    });
+    expect(JSON.stringify(event)).not.toContain('notes.txt');
   });
 
   it('returns 400 EMPTY_FILE for an empty PDF upload', async () => {
@@ -319,6 +344,7 @@ describe('POST /api/parse integration', () => {
   });
 
   it('falls back to the rule-based parser when the configured LLM fails', async () => {
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
     process.env.GROQ_API_KEY = 'test-key';
     process.env.GROQ_MODEL = 'test-model';
     process.env.LLM_TIMEOUT_MS = '500';
@@ -341,6 +367,14 @@ describe('POST /api/parse integration', () => {
     expect(data.contact.fullName).toBe('Alex Morgan');
     expect(data.meta.method).toBe('rules-fallback');
     expect(data.meta.warnings).toContain(LLM_FALLBACK_WARNING);
+    const event = JSON.parse(String(log.mock.calls[0]?.[0]));
+    expect(event).toMatchObject({
+      event: 'parse.request',
+      status: 200,
+      parseMethod: 'rules-fallback',
+      fallbackReason: 'auth',
+    });
+    expect(JSON.stringify(event)).not.toContain('private provider output');
   });
 
   it('fills empty LLM sections from rules while keeping non-empty LLM output', async () => {

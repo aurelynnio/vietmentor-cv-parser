@@ -6,6 +6,7 @@ import {
   MAX_FILE_SIZE,
   type ApiErrorEnvelope,
 } from '@cv/contracts';
+import { getRequestDiagnostics, logParseRequest, recordStage } from '../http/request-diagnostics';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -13,7 +14,9 @@ const upload = multer({
 });
 
 export const uploadFile: RequestHandler = (request, response, next) => {
+  const startedAt = performance.now();
   upload.single('file')(request, response, (error: unknown) => {
+    recordStage(getRequestDiagnostics(response), 'upload', startedAt);
     if (!error) {
       next();
       return;
@@ -23,6 +26,7 @@ export const uploadFile: RequestHandler = (request, response, next) => {
       error instanceof multer.MulterError &&
       error.code === 'LIMIT_FILE_SIZE'
     ) {
+      logParseRequest(response, { status: 413, errorCode: 'FILE_TOO_LARGE' });
       response.status(413).json({
         error: {
           code: 'FILE_TOO_LARGE',
@@ -33,6 +37,7 @@ export const uploadFile: RequestHandler = (request, response, next) => {
     }
 
     if (error instanceof multer.MulterError) {
+      logParseRequest(response, { status: 400, errorCode: 'INVALID_UPLOAD' });
       const payload: ApiErrorEnvelope = {
         error: {
           code: 'INVALID_UPLOAD',

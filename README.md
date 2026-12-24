@@ -143,7 +143,7 @@ Render Free services can spin down after 15 minutes without inbound traffic and 
 
 For internal use with real CVs, leave `GROQ_API_KEY` unset until the organization approves provider processing. Use the organization’s existing access controls for both the website and API; the browser origin allowlist is not an access control for the API. Use **Upload new CV** and confirm to clear the saved draft on that browser, or clear the site’s data in browser settings.
 
-The original PDF is held in Express memory during the request; no upload temp file is written. If `GROQ_API_KEY` is set, extracted CV text is sent to Groq for parsing. Never use the app with a key you have not configured yourself, and do not put provider keys in `NEXT_PUBLIC_*` variables. The browser draft stays in that browser's `localStorage`. API logs contain safe failure codes rather than CV text or provider response bodies.
+The original PDF is held in Express memory during the request; no upload temp file is written. If `GROQ_API_KEY` is set, extracted CV text is sent to Groq for parsing. Never use the app with a key you have not configured yourself, and do not put provider keys in `NEXT_PUBLIC_*` variables. The browser draft stays in that browser's `localStorage`. API logs include a request ID, status, stage timings, parse method, and safe fallback/error codes; they exclude filenames, CV text, and provider payloads.
 
 CVs with no selectable text are rejected; there is no OCR. The parser does not promise exact results for every language, scan, font, or multi-column template. It does not ingest DOCX files or sync drafts between devices. Review extracted content before export, especially if the PDF contains columns, icons, tables, or unusual headings.
 

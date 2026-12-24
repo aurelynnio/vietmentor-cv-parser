@@ -19,6 +19,7 @@ export interface ParseCvResult {
   method: ParserUsed;
   warnings: string[];
   sectionReview: SectionReviewFlag[];
+  fallbackReason?: string;
 }
 
 export const LLM_FALLBACK_WARNING =
@@ -210,8 +211,10 @@ export async function parseCvText(
   } catch (error) {
     const failure = error instanceof LlmParseError ? error : new LlmParseError('Groq request failed safely.', 'other');
     if (failure.code === 'cancelled') throw failure;
-    console.warn(`[parser] Groq parsing unavailable (${failure.code}); using rule-based fallback.`);
     const warning = failure.code === 'payload_too_large' ? LLM_PAYLOAD_WARNING : LLM_FALLBACK_WARNING;
-    return finish(rules.content, text, 'rules-fallback', [warning]);
+    return {
+      ...finish(rules.content, text, 'rules-fallback', [warning]),
+      fallbackReason: failure.code,
+    };
   }
 }
