@@ -63,10 +63,10 @@ function migrateLegacyState(value: unknown): StoredState | null {
         details: item.details.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
       })),
       skills: old.data.skills,
-      projects: old.data.projects.map((item) => ({
+      projects: old.data.projects.map(({ techStack, ...item }) => ({
         ...item,
         description: '',
-        technologies: item.techStack,
+        technologies: techStack,
         isCurrent: false,
       })),
       additionalSections: [],
@@ -109,9 +109,17 @@ export function loadState(): StoredState | null {
 
     const migrated = migrateLegacyState(parsed);
     if (migrated) {
-      saveState(migrated);
-      try { storage.removeItem(key); } catch { /* Keep the saved v2 copy. */ }
-      return migrated;
+      const validated = storedStateSchema.safeParse(migrated);
+      if (!validated.success) {
+        console.warn('[draft] Could not migrate the legacy draft. The original was kept.');
+        continue;
+      }
+      if (!saveState(validated.data)) {
+        console.warn('[draft] Could not save the migrated draft. The original was kept.');
+      } else if (key !== STORAGE_KEY) {
+        try { storage.removeItem(key); } catch { /* Keep the saved v2 copy. */ }
+      }
+      return validated.data;
     }
     try { storage.removeItem(key); } catch { /* Ignore cleanup failure. */ }
   }
