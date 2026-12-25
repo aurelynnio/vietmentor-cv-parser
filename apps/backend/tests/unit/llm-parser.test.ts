@@ -197,15 +197,96 @@ describe('parser orchestration and sanitation', () => {
     expect(result.content.experience.length).toBeGreaterThan(0);
   });
 
-  it('filters out ungrounded links and merges education details as a list', () => {
+  it('filters out ungrounded contact links', () => {
     const parsed = normalizeLlmContent({ ...validParsedCv, contact: { ...validParsedCv.contact, links: [{ label: 'Website', url: 'body.example.com' }] }, education: [
       { institution: 'Example University', degree: 'BSc', fieldOfStudy: 'CS', location: null, startDate: '2020', endDate: '2022', isCurrent: false, gpa: null, details: ['Thesis'] },
       { institution: 'Example University', degree: null, fieldOfStudy: null, location: null, startDate: null, endDate: null, isCurrent: false, gpa: null, details: ['Honors'] },
     ] });
     const safe = sanitizeLlmContent(parsed, 'Jane Doe\nEmail: jane@example.com\nExperience\nUsed body.example.com in a project.');
     expect(safe.contact.links).toEqual([]);
-    expect(safe.education).toHaveLength(1);
-    expect(safe.education[0]?.details).toEqual(['Thesis', 'Honors']);
+    expect(safe.education).toHaveLength(2);
+    expect(safe.education.map((entry) => entry.details)).toEqual([['Thesis'], ['Honors']]);
+  });
+
+  it('reports invalid date formats for each field even when the other date is empty or current', () => {
+    const content = createEmptyContent();
+    content.experience = [
+      { ...createEmptyExperience(), id: 'exp-1', startDate: 'sometime', endDate: '', isCurrent: false },
+      { ...createEmptyExperience(), id: 'exp-2', startDate: 'Jan 2023', endDate: 'next year', isCurrent: false },
+      { ...createEmptyExperience(), id: 'exp-3', startDate: 'Jan 2023', endDate: 'next year', isCurrent: true },
+      { ...createEmptyExperience(), id: 'exp-4', startDate: '', endDate: 'next year', isCurrent: false },
+      { ...createEmptyExperience(), id: 'exp-5', startDate: 'Jan 2023', endDate: 'Present', isCurrent: false },
+    ];
+
+    const parseIssues = validateCvContentSemantics(content, 'parse');
+    expect(parseIssues).toContainEqual({
+      section: 'experience',
+      field: 'startDate',
+      entryId: 'exp-1',
+      message: DATE_FORMAT_HINT,
+      severity: 'warning',
+    });
+    expect(parseIssues).toContainEqual({
+      section: 'experience',
+      field: 'endDate',
+      entryId: 'exp-2',
+      message: DATE_FORMAT_HINT,
+      severity: 'warning',
+    });
+    expect(parseIssues).toContainEqual({
+      section: 'experience',
+      field: 'endDate',
+      entryId: 'exp-3',
+      message: DATE_FORMAT_HINT,
+      severity: 'warning',
+    });
+    expect(parseIssues).toContainEqual({
+      section: 'experience',
+      field: 'endDate',
+      entryId: 'exp-4',
+      message: DATE_FORMAT_HINT,
+      severity: 'warning',
+    });
+    expect(parseIssues.some((issue) => issue.entryId === 'exp-5')).toBe(false);
+
+    const editIssues = validateCvContentSemantics(content, 'edit');
+    expect(editIssues).toContainEqual({
+      section: 'experience',
+      field: 'startDate',
+      entryId: 'exp-1',
+      message: DATE_FORMAT_HINT,
+      severity: 'error',
+    });
+    expect(editIssues.some((issue) => issue.entryId === 'exp-5')).toBe(false);
+
+    const future = createEmptyContent();
+    future.experience = [
+      { ...createEmptyExperience(), id: 'future-1', startDate: '2099', endDate: '', isCurrent: false },
+    ];
+    const futureIssues = validateCvContentSemantics(future, 'edit');
+    expect(futureIssues.find((issue) => issue.entryId === 'future-1' && issue.field === 'dateRange' && issue.message.includes('far in the future'))).toMatchObject({
+      severity: 'warning',
+    });
+    expect(futureIssues.some((issue) => issue.severity === 'error')).toBe(false);
+  });
+
+  it('does not report missing contact details when headline, location, or other details exist', async () => {
+    const cases = [
+      { text: 'Kỹ sư phần mềm', verify: (contact: Awaited<ReturnType<typeof parseCvText>>['content']['contact']) => expect(contact.headline).toBe('Kỹ sư phần mềm') },
+      { text: 'TP. Hồ Chí Minh, Việt Nam', verify: (contact: Awaited<ReturnType<typeof parseCvText>>['content']['contact']) => expect(contact.location).toBe('TP. Hồ Chí Minh, Việt Nam') },
+      { text: 'Telegram: @janedoe', verify: (contact: Awaited<ReturnType<typeof parseCvText>>['content']['contact']) => expect(contact.otherDetails).toEqual(['Telegram: @janedoe']) },
+    ];
+
+    for (const { text, verify } of cases) {
+      const result = await parseCvText(text, {});
+      expect(result.content.contact.fullName).toBe('');
+      expect(result.content.contact.email).toBe('');
+      expect(result.content.contact.phone).toBe('');
+      expect(result.content.contact.links).toEqual([]);
+      verify(result.content.contact);
+      const contactReview = result.sectionReview.find((flag) => flag.section === 'contact');
+      expect(contactReview?.reasons, text).not.toContain('No contact details were identified.');
+    }
   });
 });
 

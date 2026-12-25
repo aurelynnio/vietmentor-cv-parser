@@ -109,6 +109,15 @@ describe('compact rules fallback on anonymized CV fixtures', () => {
     });
     expect(result.content.skills.map((group) => group.category)).toContain('Backend');
     expect(result.content.skills.map((group) => group.category)).toContain('Công cụ');
+    expect(result.content.education).toHaveLength(1);
+    expect(result.content.education[0]).toMatchObject({
+      institution: 'Đại học Công nghệ - Đại học Quốc gia Hà Nội',
+      degree: 'Cử nhân Khoa học Máy tính',
+      fieldOfStudy: 'Khoa học Máy tính',
+      startDate: '2015',
+      endDate: '2019',
+      gpa: '3.5/4.0',
+    });
     expect(result.content.projects).toHaveLength(2);
     expect(result.content.projects[0]).toMatchObject({ name: 'CV Builder', role: 'Personal Project' });
     expect(result.content.projects[1]).toMatchObject({ name: 'Study Notes API', url: 'github.com/quocbao/study-notes-api' });
@@ -278,6 +287,127 @@ describe('compact rules fallback on anonymized CV fixtures', () => {
       id: expect.any(String),
       title: 'Selected Contributions',
       items: ['Led a community project.'],
+    });
+  });
+
+  it('keeps date-less entries and treats date-like bullet text as content', () => {
+    const result = parseCvWithRules([
+      'Jane Doe',
+      'Experience',
+      'Engineer | Acme | 2020 - 2022',
+      '- Built APIs',
+      'Volunteer Mentor | Community Lab',
+      '- Guided students through 2021 - 2022 projects',
+      'Projects',
+      'Portfolio | Developer',
+      '- Redesigned the site in 2020 - 2021',
+    ].join('\n'));
+
+    expect(result.content.experience).toHaveLength(2);
+    expect(result.content.experience[1]).toMatchObject({
+      role: 'Volunteer Mentor',
+      company: 'Community Lab',
+      startDate: '',
+      endDate: '',
+      isCurrent: false,
+      highlights: ['Guided students through 2021 - 2022 projects'],
+    });
+    expect(result.content.projects).toHaveLength(1);
+    expect(result.content.projects[0]).toMatchObject({
+      name: 'Portfolio',
+      role: 'Developer',
+      url: '',
+      startDate: '',
+      endDate: '',
+      isCurrent: false,
+      highlights: ['Redesigned the site in 2020 - 2021'],
+    });
+  });
+
+  it('does not split a body sentence containing a date range into a new entry', () => {
+    const result = parseCvWithRules([
+      'Jane Doe',
+      'Experience',
+      'Engineer | Acme | 2020 - 2022',
+      'Responsible for the platform roadmap from 2020 - 2022 across teams.',
+      '- Built APIs',
+      'Education',
+      'State University | B.Sc. in Computer Science | 2018 - 2022',
+      'GPA 3.9/4.0',
+    ].join('\n'));
+
+    expect(result.content.experience).toHaveLength(1);
+    expect(result.content.experience[0]).toMatchObject({
+      startDate: '2020',
+      endDate: '2022',
+      highlights: [
+        'Responsible for the platform roadmap from 2020 - 2022 across teams.',
+        'Built APIs',
+      ],
+    });
+    expect(result.content.education).toHaveLength(1);
+    expect(result.content.education[0]).toMatchObject({
+      institution: 'State University',
+      degree: 'B.Sc. in Computer Science',
+      fieldOfStudy: 'Computer Science',
+      startDate: '2018',
+      endDate: '2022',
+      gpa: '3.9/4.0',
+      details: [],
+    });
+  });
+
+  it('extracts field of study, GPA and location from multi-line education entries', () => {
+    const result = parseCvWithRules([
+      'Jane Doe',
+      'Education',
+      'Example University | Bachelor of Science in Computer Science | 2018 - 2022 | GPA: 3.9/4.0 | Boston, MA',
+      'Other College | Master of Science in Data Science',
+      '2019 - 2021',
+      'GPA 3.7/4.0',
+    ].join('\n'));
+
+    expect(result.content.education).toHaveLength(2);
+    expect(result.content.education[0]).toMatchObject({
+      institution: 'Example University',
+      degree: 'Bachelor of Science in Computer Science',
+      fieldOfStudy: 'Computer Science',
+      location: 'Boston, MA',
+      startDate: '2018',
+      endDate: '2022',
+      gpa: '3.9/4.0',
+    });
+    expect(result.content.education[1]).toMatchObject({
+      institution: 'Other College',
+      degree: 'Master of Science in Data Science',
+      fieldOfStudy: 'Data Science',
+      startDate: '2019',
+      endDate: '2021',
+      gpa: '3.7/4.0',
+      details: [],
+    });
+  });
+
+  it('validates project URLs and avoids using roles, locations, or library names as contact data', () => {
+    const result = parseCvWithRules([
+      'Kỹ sư phần mềm',
+      'TP. Hồ Chí Minh, Việt Nam',
+      'Email: hello@example.com',
+      'Tech: Node.js',
+      'Projects',
+      'Portfolio | Developer | Node.js',
+      '- Built a portfolio site',
+    ].join('\n'));
+
+    expect(result.content.contact.fullName).toBe('');
+    expect(result.content.contact.headline).toBe('Kỹ sư phần mềm');
+    expect(result.content.contact.location).toBe('TP. Hồ Chí Minh, Việt Nam');
+    expect(result.content.contact.email).toBe('hello@example.com');
+    expect(result.content.contact.links).toEqual([]);
+    expect(result.content.projects[0]).toMatchObject({
+      name: 'Portfolio',
+      role: 'Developer',
+      url: '',
     });
   });
 });

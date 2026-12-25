@@ -127,8 +127,16 @@ const SKIPPED_HEADINGS = new Set([
   'publications',
   'presentations',
   'references',
+  'reference',
+  'referees',
+  'referee',
+  'referrals',
+  'referral',
   'nguoi tham chieu',
   'tham chieu',
+  'nguoi gioi thieu',
+  'nguoi tham khao',
+  'tham khao',
   'activities',
   'hoat dong',
   'volunteer',
@@ -148,13 +156,36 @@ const SKIPPED_KEYWORDS: RegExp[] = [
   /\b(awards?|honors?|honours?|scholarships?)\b/,
   /\b(certifications?|certificates?|licenses?)\b/,
   /\b(publications?|presentations?)\b/,
-  /\b(references?)\b/,
+  /\b(references?|referees?|referrals?)\b/,
   /\b(activities|volunteer(?:ing)?|involvement)\b/,
   /\b(languages?|interests?|hobbies)\b/,
   /\b(coursework|courses|training)\b/,
-  /\b(chung chi|chung nhan|ngoai ngu|giai thuong|khen thuong|thanh tich|hoat dong|tinh nguyen|so thich|nguoi tham chieu|tham chieu|khoa hoc)\b/,
+  /\b(chung chi|chung nhan|ngoai ngu|giai thuong|khen thuong|thanh tich|hoat dong|tinh nguyen|so thich|nguoi tham chieu|tham chieu|nguoi gioi thieu|nguoi tham khao|tham khao|khoa hoc)\b/,
 ];
 
+const SECTION_KEYWORD_RULES: Array<[RegExp, SectionKey]> = [
+  [/\b(summary|objective|profile)\b/, 'summary'],
+  [/\bskills?\b/, 'skills'],
+  [/\beducation\b/, 'education'],
+  [/\bexperiences?\b/, 'experience'],
+  [/\bprojects?\b/, 'projects'],
+  [/\b(contact|personal information)\b/, 'contact'],
+  [/\bkinh nghiem\b/, 'experience'],
+  [/\bky nang\b/, 'skills'],
+  [/\bhoc van\b/, 'education'],
+  [/\bdu an\b/, 'projects'],
+  [/\b(muc tieu|tom tat|gioi thieu|nguyen vong)\b/, 'summary'],
+  [/\bthong tin\b/, 'contact'],
+];
+
+export const ROLE_KEYWORD_PATTERN =
+  /\b(developer|engineer|manager|designer|specialist|intern|analyst|consultant|director|teacher|nurse|marketing|sales|fullstack|full-stack|software|frontend|backend|student|university|college|academy|school|polytechnic|company|corporation|technologies|solutions|ltd|llc|inc|group|bank|hospital|center|centre|curriculum|vitae|resume|summary|experience|education|skills|projects|home|about|product|menu|contact|associate|assistant|coordinator|representative|technician|administrator|officer)\b|(?:kỹ sư|ky su|phần mềm|phan mem|lập trình|lap trinh|chuyên viên|chuyen vien|sinh viên|sinh vien|giảng viên|giang vien|quản lý|quan ly|thực tập|thuc tap|học viên|hoc vien|nhân viên|nhan vien|trưởng phòng|truong phong)/i;
+
+/**
+ * Bỏ dấu tiếng Việt và chuyển về chữ thường.
+ * @param value - Văn bản nguồn.
+ * @returns Chuỗi chữ thường không dấu.
+ */
 export function foldText(value: string): string {
   return value
     .normalize('NFD')
@@ -163,6 +194,11 @@ export function foldText(value: string): string {
     .toLowerCase();
 }
 
+/**
+ * Tạo khóa chuẩn hóa để so sánh tiêu đề và nội dung.
+ * @param value - Văn bản cần chuẩn hóa.
+ * @returns Khóa không dấu, chữ thường và cách từ thống nhất.
+ */
 export function normalizeKey(value: string): string {
   return foldText(collapseSpacedLetters(value))
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -170,8 +206,9 @@ export function normalizeKey(value: string): string {
 }
 
 /**
- * Joins headings whose letters were spaced out for visual styling
- * (for example "G I Ớ I T H I Ệ U" -> "GIỚI THIỆU").
+ * Ghép các chữ cái bị tách khoảng trắng do định dạng CV.
+ * @param value - Văn bản có thể chứa chữ tách rời.
+ * @returns Văn bản đã ghép chữ.
  */
 export function collapseSpacedLetters(value: string): string {
   return value.replace(
@@ -180,6 +217,11 @@ export function collapseSpacedLetters(value: string): string {
   );
 }
 
+/**
+ * Loại bỏ ghi chú và hậu tố không thuộc tiêu đề.
+ * @param line - Dòng tiêu đề thô.
+ * @returns Dòng đã làm sạch.
+ */
 function stripHeadingHints(line: string): string {
   return line
     .replace(/\[[^\]]*\]/g, ' ')
@@ -189,6 +231,11 @@ function stripHeadingHints(line: string): string {
     .trim();
 }
 
+/**
+ * Kiểm tra dòng có hình thức giống tiêu đề CV hay không.
+ * @param line - Dòng cần kiểm tra.
+ * @returns true nếu dòng có dạng tiêu đề.
+ */
 function isHeadingLike(line: string): boolean {
   const stripped = collapseSpacedLetters(stripHeadingHints(line));
   if (!stripped || stripped.length > 64) return false;
@@ -204,8 +251,10 @@ function isHeadingLike(line: string): boolean {
 }
 
 /**
- * Classifies a single line as a known CV section, a skipped section, an
- * unknown uppercase block, or ordinary content (null).
+ * Phân loại dòng thành section đã biết, section bỏ qua, section lạ hoặc nội dung thường.
+ * @param rawLine - Dòng văn bản gốc.
+ * @param hasVisualHeadingCue - Cho biết bố cục có gợi ý đây là tiêu đề.
+ * @returns Phân loại tiêu đề hoặc null.
  */
 export function classifyHeading(rawLine: string, hasVisualHeadingCue = false): HeadingClassification | null {
   const trimmed = rawLine
@@ -225,12 +274,7 @@ export function classifyHeading(rawLine: string, hasVisualHeadingCue = false): H
     SECTION_ALIAS_NOSPACE_MAP.get(key.replace(/\s+/g, ''));
   if (exact) return { kind: 'section', section: exact };
 
-  const skippedKey = SKIPPED_HEADINGS.has(key.replace(/\s+/g, ''))
-    ? stripped
-    : SKIPPED_HEADINGS.has(key)
-      ? stripped
-      : null;
-  if (skippedKey) {
+  if (SKIPPED_HEADINGS.has(key.replace(/\s+/g, '')) || SKIPPED_HEADINGS.has(key)) {
     return { kind: 'skipped', title: stripped };
   }
 
@@ -242,32 +286,9 @@ export function classifyHeading(rawLine: string, hasVisualHeadingCue = false): H
       if (pattern.test(key)) return { kind: 'skipped', title: stripped };
     }
 
-    if (/\b(summary|objective|profile)\b/.test(key)) {
-      return { kind: 'section', section: 'summary' };
+    for (const [pattern, section] of SECTION_KEYWORD_RULES) {
+      if (pattern.test(key)) return { kind: 'section', section };
     }
-    if (/\bskills?\b/.test(key)) {
-      return { kind: 'section', section: 'skills' };
-    }
-    if (/\beducation\b/.test(key)) {
-      return { kind: 'section', section: 'education' };
-    }
-    if (/\bexperience\b/.test(key) || /\bexperiences\b/.test(key)) {
-      return { kind: 'section', section: 'experience' };
-    }
-    if (/\bprojects?\b/.test(key)) {
-      return { kind: 'section', section: 'projects' };
-    }
-    if (/\b(contact|personal information)\b/.test(key)) {
-      return { kind: 'section', section: 'contact' };
-    }
-    if (/\bkinh nghiem\b/.test(key)) return { kind: 'section', section: 'experience' };
-    if (/\bky nang\b/.test(key)) return { kind: 'section', section: 'skills' };
-    if (/\bhoc van\b/.test(key)) return { kind: 'section', section: 'education' };
-    if (/\bdu an\b/.test(key)) return { kind: 'section', section: 'projects' };
-    if (/\b(muc tieu|tom tat|gioi thieu|nguyen vong)\b/.test(key)) {
-      return { kind: 'section', section: 'summary' };
-    }
-    if (/\bthong tin\b/.test(key)) return { kind: 'section', section: 'contact' };
 
     // Very short uppercase tokens (CSS, PHP, SQL, AWS...) are usually skill
     // items or acronyms, not section headings.
@@ -279,6 +300,11 @@ export function classifyHeading(rawLine: string, hasVisualHeadingCue = false): H
   return hasVisualHeadingCue ? { kind: 'unknown', title: stripped, visualCue: true } : null;
 }
 
+/**
+ * Kiểm tra chuỗi có hình dạng tên người hợp lý hay không.
+ * @param value - Chuỗi cần kiểm tra.
+ * @returns true nếu phù hợp mẫu tên người.
+ */
 export function looksLikePersonName(value: string): boolean {
   const trimmed = value.trim();
   if (trimmed.length < 2 || trimmed.length > 60) return false;
@@ -293,6 +319,11 @@ export interface ExplicitSectionInfo {
   headings: Array<{ section: SectionKey; title: string }>;
 }
 
+/**
+ * Quét văn bản để tìm các tiêu đề section rõ ràng.
+ * @param text - Văn bản CV.
+ * @returns Tập section và danh sách tiêu đề đã phát hiện.
+ */
 export function detectExplicitSections(text: string): ExplicitSectionInfo {
   const sections = new Set<SectionKey>();
   const headings: Array<{ section: SectionKey; title: string }> = [];
@@ -310,6 +341,11 @@ export function detectExplicitSections(text: string): ExplicitSectionInfo {
   return { sections, headings };
 }
 
+/**
+ * Rút gọn văn bản thành chuỗi khóa không dấu để kiểm tra chứa.
+ * @param value - Văn bản cần rút gọn.
+ * @returns Chuỗi khóa liên tục.
+ */
 function compactText(value: string): string {
   return normalizeKey(value).replace(/[^\p{L}\p{N}]/gu, '');
 }
@@ -321,10 +357,9 @@ export interface ContactZone {
 }
 
 /**
- * Collects the header/contact area of a CV: the first 30 non-empty lines plus
- * any content under an explicit Contact section. LLM contact fields are later
- * checked against this zone so URLs from project/experience bodies do not leak
- * into website/linkedin/github or otherDetails.
+ * Xác định vùng chứa dữ liệu liên hệ để đối chiếu kết quả trích xuất.
+ * @param text - Văn bản CV gốc.
+ * @returns Các dòng liên hệ, văn bản ghép và khóa rút gọn.
  */
 export function extractContactZone(text: string): ContactZone {
   const lines = text
@@ -384,68 +419,10 @@ export function extractContactZone(text: string): ContactZone {
 
 export { compactText };
 
-const REFERENCE_HEADING_KEYS = new Set([
-  'references',
-  'reference',
-  'nguoi tham chieu',
-  'tham chieu',
-]);
-
-function countEmailsOutsideReferences(text: string): number {
-  const lines = text.normalize('NFC').replace(/\r\n?/g, '\n').split('\n');
-  let cutoff = lines.length;
-  for (let index = 0; index < lines.length; index += 1) {
-    const classification = classifyHeading(lines[index]);
-    if (
-      classification?.kind === 'skipped' &&
-      REFERENCE_HEADING_KEYS.has(normalizeKey(classification.title))
-    ) {
-      cutoff = index;
-      break;
-    }
-  }
-
-  const emails = new Set<string>();
-  for (const line of lines.slice(0, cutoff)) {
-    for (const email of line.match(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g) ?? []) {
-      emails.add(email.toLowerCase());
-    }
-  }
-  return emails.size;
-}
-
-function countRepeatedHeadings(text: string): { experience: number; education: number } {
-  let experience = 0;
-  let education = 0;
-  for (const raw of text.normalize('NFC').replace(/\r\n?/g, '\n').split('\n')) {
-    const line = raw.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
-    if (!line) continue;
-    const classification = classifyHeading(line);
-    if (classification?.kind !== 'section') continue;
-    if (classification.section === 'experience') experience += 1;
-    if (classification.section === 'education') education += 1;
-  }
-  return { experience, education };
-}
-
 /**
- * Detects documents that bundle several CVs (for example a 30-page sample
- * pack). Those cannot be parsed reliably as a single CV.
- */
-export function isLikelyMultiCvDocument(text: string): boolean {
-  if (text.length <= 12000) return false;
-
-  const { experience, education } = countRepeatedHeadings(text);
-  if (experience >= 3 && education >= 2) return true;
-
-  // Referee emails under a References heading are common in a single CV, so
-  // only emails outside that section count as separate contact blocks.
-  return countEmailsOutsideReferences(text) >= 3;
-}
-
-/**
- * Finds the most likely person-name line near the top of the CV. Used when the
- * LLM or the rules parser picks an address, slogan, or header line instead.
+ * Tìm dòng có khả năng là tên người ở phần đầu CV.
+ * @param text - Văn bản CV.
+ * @returns Tên được suy đoán hoặc chuỗi rỗng.
  */
 export function findLikelyPersonName(text: string): string {
   const lines = text
@@ -455,9 +432,6 @@ export function findLikelyPersonName(text: string): string {
     .map((line) => line.replace(/[\u200B-\u200D\uFEFF]/g, '').trim())
     .filter(Boolean)
     .slice(0, 45);
-
-  const roleKeywords =
-    /\b(developer|engineer|manager|designer|specialist|intern|analyst|consultant|director|teacher|nurse|marketing|sales|fullstack|full-stack|software|frontend|backend|student|university|college|academy|school|polytechnic|company|corporation|technologies|solutions|ltd|llc|inc|group|bank|hospital|center|centre|curriculum|vitae|resume|summary|experience|education|skills|projects|home|about|product|menu|contact|associate|assistant|coordinator|representative|technician|administrator|officer)\b/i;
 
   const titleCaseWord = /^[\p{Lu}][\p{L}\p{M}'’.-]*$/u;
 
@@ -474,7 +448,7 @@ export function findLikelyPersonName(text: string): string {
     const words = line.split(/\s+/);
     if (words.length < 2 || words.length > 6) continue;
     if (!looksLikePersonName(line)) continue;
-    if (roleKeywords.test(foldText(line))) continue;
+    if (ROLE_KEYWORD_PATTERN.test(foldText(line))) continue;
 
     const uppercase = line === line.toUpperCase() && /\p{L}/u.test(line);
     const titleCase = words.every((word) =>
