@@ -8,6 +8,7 @@ import {
   type CVData,
 } from '@cv/contracts';
 import { clearState, loadState, saveState } from '@/lib/storage';
+import { BACKUP_STORAGE_KEY } from '@/lib/storage';
 
 function makeCvData(): CVData {
   return {
@@ -134,6 +135,15 @@ describe('storage', () => {
     );
     expect(loadState()).toBeNull();
     expect(memoryStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it('keeps a backup when a stored draft fails schema validation', () => {
+    const invalid = JSON.stringify({ version: STORAGE_VERSION, data: { contact: null } });
+    memoryStorage.setItem(STORAGE_KEY, invalid);
+
+    expect(loadState()).toBeNull();
+    expect(memoryStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(memoryStorage.getItem(BACKUP_STORAGE_KEY)).toBe(invalid);
   });
 
   it('clears saved state', () => {

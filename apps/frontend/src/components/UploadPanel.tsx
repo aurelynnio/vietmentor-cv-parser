@@ -222,6 +222,7 @@ export function UploadPanel({
         <button
           {...getRootProps({
             type: 'button',
+            role: 'button',
             'aria-describedby': 'upload-file-note',
             className: `upload-dropzone flex min-h-[270px] w-full flex-col items-center justify-center gap-3 rounded-2xl px-4 py-8 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[300px] ${
               isDragActive ? 'is-dragging' : ''

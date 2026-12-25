@@ -17,6 +17,8 @@ export interface SaveStateInput {
   activeSection?: SectionKey | null;
 }
 
+export const BACKUP_STORAGE_KEY = `${STORAGE_KEY}:backup`;
+
 function getStorage(): Storage | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -121,7 +123,13 @@ export function loadState(): StoredState | null {
       }
       return validated.data;
     }
-    try { storage.removeItem(key); } catch { /* Ignore cleanup failure. */ }
+    // Keep the unreadable draft under a backup key instead of silently deleting it.
+    try {
+      storage.setItem(BACKUP_STORAGE_KEY, raw);
+      storage.removeItem(key);
+    } catch {
+      // If the backup cannot be written, keep the original draft untouched.
+    }
   }
   return null;
 }
@@ -150,6 +158,7 @@ export function clearState(): void {
   try {
     storage.removeItem(STORAGE_KEY);
     storage.removeItem(LEGACY_STORAGE_KEY);
+    storage.removeItem(BACKUP_STORAGE_KEY);
   } catch {
     // The editor still resets in memory if storage is unavailable.
   }

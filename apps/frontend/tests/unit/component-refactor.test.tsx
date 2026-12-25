@@ -173,6 +173,13 @@ describe('library-backed upload, dialog, and form controls', () => {
     expect(screen.queryByLabelText('Project name')).toBeNull();
   });
 
+  it('exposes the upload dropzone as a button for assistive technology', () => {
+    render(<UploadPanel onParsed={() => {}} />);
+    expect(
+      screen.getByRole('button', { name: /drop your cv here/i }),
+    ).toBeTruthy();
+  });
+
   it('reports a rejected non-PDF through the existing file validation message', async () => {
     const { container } = render(<UploadPanel onParsed={() => {}} />);
     const input = container.querySelector('input[type="file"]');

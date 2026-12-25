@@ -29,4 +29,21 @@ describe('cvEditorSchema', () => {
     expect(paths).toContain('projects.0.url');
     expect(paths).toContain('projects.0.endDate');
   });
+
+  it('does not surface edit-mode warnings as hidden field errors', () => {
+    const content = createEmptyContent();
+    content.experience = [
+      {
+        id: 'experience-1',
+        role: '',
+        company: '',
+        location: '',
+        startDate: '2099',
+        endDate: '',
+        isCurrent: false,
+        highlights: [],
+      },
+    ];
+    expect(cvEditorSchema.safeParse(content).success).toBe(true);
+  });
 });
