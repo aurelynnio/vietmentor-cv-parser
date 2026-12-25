@@ -25,6 +25,7 @@
     "fixtures": "turbo run fixtures --filter=@cv/api"
   },
   "devDependencies": {
+    "prettier": "^3.6.2",
     "turbo": "^2.11.17"
   }
 }
