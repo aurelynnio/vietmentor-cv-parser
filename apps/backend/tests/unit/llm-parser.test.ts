@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ParsedCvSchema, createEmptyContent, validateCvContentSemantics } from '@cv/contracts';
+import { DATE_FORMAT_HINT, ParsedCvSchema, createEmptyContent, createEmptyExperience, validateCvContentSemantics } from '@cv/contracts';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { getLlmConfig, parseCvWithLlm, type LlmConfig } from '../../src/lib/parser/llm-parser';
 import { sanitizeLlmContent } from '../../src/lib/parser/sanitize';
@@ -73,26 +73,21 @@ describe('Groq structured extraction', () => {
     expect(new Headers(request?.headers).get('authorization')).toBe('Bearer test-key');
   });
 
-  it('repairs schema failures once with paths and the invalid output', async () => {
-    const outputs = ['{"contact":{}}', JSON.stringify(validParsedCv)];
-    const prompts: string[] = [];
-    const fetchImpl = asFetch(async (_input, init) => {
-      const body = JSON.parse(String(init?.body)) as { messages: Array<{ content: string }> };
-      prompts.push(body.messages[1]?.content ?? '');
-      return jsonResponse(outputs.shift() ?? '');
-    });
-    await expect(parseCvWithLlm('Original CV facts', config, { fetchImpl, sleep: async () => {} })).resolves.toEqual(validParsedCv);
-    expect(prompts).toHaveLength(2);
-    expect(prompts[1]).toContain('contact.fullName');
-    expect(prompts[1]).toContain('Prior invalid JSON output');
-    expect(prompts[1]).toContain('Original CV facts');
+  it('rejects invalid schema output without sending a repair request', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse('{"contact":{}}'));
+
+    await expect(
+      parseCvWithLlm('Original CV facts', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).rejects.toThrow('Groq output failed CV schema validation.');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('does not spend a repair attempt on unrecoverable syntax failures', async () => {
+  it('rejects invalid JSON syntax without sending a repair request', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse('not JSON'));
 
-    await expect(parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }))
-      .rejects.toMatchObject({ code: 'syntax' });
+    await expect(
+      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).rejects.toThrow('Groq returned invalid JSON.');
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
@@ -101,47 +96,32 @@ describe('Groq structured extraction', () => {
     await expect(parseCvWithLlm('CV', config, { fetchImpl })).resolves.toMatchObject({ summary: 'Kỹ sư phần mềm.' });
   });
 
-  it('retries 429 briefly and does not leak provider text', async () => {
-    let calls = 0;
-    const sleeps: number[] = [];
-    const fetchImpl = asFetch(async () => {
-      calls += 1;
-      if (calls === 1) return new Response(JSON.stringify({ error: { message: 'private body' } }), { status: 429, headers: { 'retry-after': '1' } });
-      return jsonResponse(JSON.stringify(validParsedCv));
-    });
-    await expect(parseCvWithLlm('CV', { ...config, timeoutMs: 2_000 }, { fetchImpl, sleep: async (ms) => { sleeps.push(ms); } })).resolves.toBeDefined();
-    expect(calls).toBe(2);
-    expect(sleeps).toEqual([1000]);
+  it('does not retry a 429 or leak provider text', async () => {
+    const fetchImpl = vi.fn(async () =>
+      new Response(JSON.stringify({ error: { message: 'private body' } }), {
+        status: 429,
+        headers: { 'retry-after': '1' },
+      }),
+    );
+
+    await expect(
+      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).rejects.toThrow('Groq request failed (HTTP 429).');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('does not retry when Retry-After exceeds the shared provider budget', async () => {
-    const fetchImpl = vi.fn(async () => new Response('{}', {
-      status: 429,
-      headers: { 'retry-after': '1' },
-    }));
-    const sleep = vi.fn(async () => {});
+  it('times out a pending provider request', async () => {
+    const fetchImpl = asFetch(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal;
+          signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+        }),
+    );
 
-    await expect(parseCvWithLlm('CV', { ...config, timeoutMs: 50 }, {
-      fetchImpl: asFetch(fetchImpl),
-      sleep,
-    })).rejects.toMatchObject({ code: 'timeout' });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(sleep).not.toHaveBeenCalled();
-  });
-
-  it('ends provider retries when the delay outlasts the shared budget', async () => {
-    const fetchImpl = vi.fn(async () => new Response('{}', {
-      status: 429,
-      headers: { 'retry-after': '0.01' },
-    }));
-    const sleep = vi.fn(() => new Promise<void>(() => {}));
-
-    await expect(parseCvWithLlm('CV', { ...config, timeoutMs: 50 }, {
-      fetchImpl: asFetch(fetchImpl),
-      sleep,
-    })).rejects.toMatchObject({ code: 'timeout' });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(sleep).toHaveBeenCalledOnce();
+    await expect(
+      parseCvWithLlm('CV', { ...config, timeoutMs: 20 }, { fetchImpl }),
+    ).rejects.toThrow('Groq request timed out.');
   });
 
   it('cancels a pending provider request when the client signal aborts', async () => {
@@ -160,12 +140,19 @@ describe('Groq structured extraction', () => {
 
     await requestStarted;
     controller.abort();
-    await expect(pending).rejects.toMatchObject({ code: 'cancelled' });
+    await expect(pending).rejects.toThrow('Groq request was cancelled.');
   });
 
   it('maps authentication failure to a safe error without retrying', async () => {
-    const fetchImpl = asFetch(async () => new Response(JSON.stringify({ error: { message: 'private provider response' } }), { status: 401 }));
-    await expect(parseCvWithLlm('Private CV text', config, { fetchImpl, sleep: async () => {} })).rejects.toMatchObject({ code: 'auth', message: expect.not.stringContaining('private provider response') });
+    const fetchImpl = vi.fn(async () =>
+      new Response(JSON.stringify({ error: { message: 'private provider response' } }), {
+        status: 401,
+      }),
+    );
+    await expect(
+      parseCvWithLlm('Private CV text', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).rejects.toThrow('Groq request failed (HTTP 401).');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
 

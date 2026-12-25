@@ -11,10 +11,25 @@ import {
 import { isPresentMarker } from '../../date-utils';
 import { extractFirstValidUrl } from '../../url-utils';
 
+/**
+ * Chuẩn hóa một giá trị text nullable.
+ * @param value - Giá trị có thể null.
+ * @returns Chuỗi đã trim hoặc rỗng.
+ */
 const clean = (value: string | null): string => value?.trim() ?? '';
+/**
+ * Chuẩn hóa danh sách text bằng trim và bỏ phần tử rỗng.
+ * @param values - Danh sách đầu vào.
+ * @returns Danh sách đã làm sạch.
+ */
 const cleanList = (values: string[]): string[] =>
   values.map((value) => value.trim()).filter(Boolean);
 
+/**
+ * Chuyển output ParsedCv của LLM sang mô hình CV nội bộ và tạo ID.
+ * @param parsed - CV đã được schema xác thực.
+ * @returns Nội dung CV theo kiểu ứng dụng.
+ */
 export function normalizeLlmContent(parsed: ParsedCv): CVContent {
   const content = createEmptyContent();
   content.contact = {
