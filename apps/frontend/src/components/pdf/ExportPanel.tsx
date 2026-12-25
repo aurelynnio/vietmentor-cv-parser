@@ -47,6 +47,7 @@ export function ExportPanel({
     if (isEmpty || isGenerating) return;
     setIsGenerating(true);
     setExportError(null);
+    setLastFilename(null);
 
     try {
       // Load @react-pdf/renderer strictly on the client when exporting so SSR
@@ -201,7 +202,7 @@ export function ExportPanel({
               </AlertBanner>
             ) : null}
 
-            {lastFilename && !exportError ? (
+            {lastFilename && !exportError && !isGenerating ? (
               <AlertBanner tone="info" title="PDF downloaded">
                 <p className="break-all">
                   Saved <strong className="font-semibold">{lastFilename}</strong>{' '}
