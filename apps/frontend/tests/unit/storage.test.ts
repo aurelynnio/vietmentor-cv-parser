@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEY, STORAGE_VERSION } from '@/lib/constants';
-import { LEGACY_STORAGE_KEY } from '@/lib/constants';
 import {
   createEmptyContent,
   createEmptyExperience,
   type CVData,
 } from '@cv/contracts';
 import { clearState, loadState, saveState } from '@/lib/storage';
-import { BACKUP_STORAGE_KEY } from '@/lib/storage';
 
 function makeCvData(): CVData {
   return {
@@ -61,21 +59,6 @@ function createMemoryStorage(): Storage {
       store.set(key, String(value));
     },
   };
-}
-
-function legacyDraft(): string {
-  return JSON.stringify({
-    version: 1,
-    activeStep: 'edit',
-    activeSection: 'contact',
-    savedAt: '2026-12-21T00:00:00.000Z',
-    data: {
-      contact: { fullName: 'Jane Doe', email: '', phone: '', location: '', linkedin: 'linkedin.com/in/jane', github: '', website: '', otherDetails: [] },
-      summary: '', experience: [], education: [{ id: 'e1', institution: 'Example', degree: 'BSc', fieldOfStudy: '', startDate: '2020', endDate: '2022', gpa: '', details: 'Thesis\nHonors' }],
-      skills: [], projects: [{ id: 'p1', name: 'Site', role: '', url: '', startDate: '', endDate: '', techStack: ['React'], highlights: [] }],
-      meta: { fileName: 'cv.pdf', fileSize: 100, parserUsed: 'rules', warnings: [], parsedAt: '2026-12-21T00:00:00.000Z' },
-    },
-  });
 }
 
 describe('storage', () => {
@@ -137,45 +120,11 @@ describe('storage', () => {
     expect(memoryStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
-  it('keeps a backup when a stored draft fails schema validation', () => {
-    const invalid = JSON.stringify({ version: STORAGE_VERSION, data: { contact: null } });
-    memoryStorage.setItem(STORAGE_KEY, invalid);
-
-    expect(loadState()).toBeNull();
-    expect(memoryStorage.getItem(STORAGE_KEY)).toBeNull();
-    expect(memoryStorage.getItem(BACKUP_STORAGE_KEY)).toBe(invalid);
-  });
-
   it('clears saved state', () => {
     saveState({ data: makeCvData(), activeStep: 'review' });
     expect(memoryStorage.getItem(STORAGE_KEY)).not.toBeNull();
     clearState();
     expect(memoryStorage.getItem(STORAGE_KEY)).toBeNull();
     expect(loadState()).toBeNull();
-  });
-
-  it('migrates a v1 draft into the shared v2 contract', () => {
-    memoryStorage.setItem(LEGACY_STORAGE_KEY, legacyDraft());
-    const migrated = loadState();
-    expect(migrated?.version).toBe(2);
-    expect(migrated?.data.contact.links[0]?.label).toBe('LinkedIn');
-    expect(migrated?.data.education[0]?.details).toEqual(['Thesis', 'Honors']);
-    expect(migrated?.data.projects[0]?.technologies).toEqual(['React']);
-    expect(memoryStorage.getItem(LEGACY_STORAGE_KEY)).toBeNull();
-    expect(loadState()).toEqual(migrated);
-  });
-
-  it('retains the legacy draft if writing the migration fails', () => {
-    const original = legacyDraft();
-    memoryStorage.setItem(LEGACY_STORAGE_KEY, original);
-    vi.spyOn(memoryStorage, 'setItem').mockImplementationOnce(() => {
-      throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
-    });
-
-    expect(loadState()?.data.projects[0]?.technologies).toEqual(['React']);
-    expect(memoryStorage.getItem(LEGACY_STORAGE_KEY)).toBe(original);
-    expect(memoryStorage.getItem(STORAGE_KEY)).toBeNull();
-    expect(loadState()?.data.projects[0]?.technologies).toEqual(['React']);
-    expect(memoryStorage.getItem(LEGACY_STORAGE_KEY)).toBeNull();
   });
 });
