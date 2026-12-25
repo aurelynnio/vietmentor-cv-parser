@@ -3,6 +3,7 @@ import {
   createId,
   type CVContent,
   type CvSemanticIssue,
+  type ParsedCv,
   type ParserUsed,
   type SectionKey,
   type SectionReviewFlag,
@@ -192,22 +193,9 @@ export async function parseCvText(
   const config = getLlmConfig(env);
   if (!config) return finish(rules.content, text, 'rules', []);
 
+  let llmOutput: ParsedCv;
   try {
-    const parsed = normalizeLlmContent(await parseCvWithLlm(text, config, { signal }));
-    const sanitized = sanitizeLlmContent(parsed, text, annotatedLinks);
-    const content = mergeDeterministicContent(sanitized, rules.content);
-    const method: ParserUsed = JSON.stringify(content) === JSON.stringify(sanitized) ? 'groq' : 'groq+rules';
-    const warnings = method === 'groq+rules' ? [LLM_PARTIAL_WARNING] : [];
-    const contactMismatches: CvSemanticIssue[] = [];
-    if (sanitized.contact.email && rules.content.contact.email && normalizedKey(sanitized.contact.email) !== normalizedKey(rules.content.contact.email)) {
-      contactMismatches.push({ section: 'contact', field: 'email', message: 'The email in the extracted contact block differs from the address found in the PDF text.', severity: 'warning' });
-    }
-    const modelPhone = sanitized.contact.phone.replace(/\D/g, '');
-    const rulePhone = rules.content.contact.phone.replace(/\D/g, '');
-    if (modelPhone && rulePhone && modelPhone !== rulePhone) {
-      contactMismatches.push({ section: 'contact', field: 'phone', message: 'The phone number in the extracted contact block differs from the number found in the PDF text.', severity: 'warning' });
-    }
-    return finish(content, text, method, warnings, contactMismatches);
+    llmOutput = await parseCvWithLlm(text, config, { signal });
   } catch (error) {
     const failure = error instanceof LlmParseError ? error : new LlmParseError('Groq request failed safely.', 'other');
     if (failure.code === 'cancelled') throw failure;
@@ -217,4 +205,20 @@ export async function parseCvText(
       fallbackReason: failure.code,
     };
   }
+
+  const parsed = normalizeLlmContent(llmOutput);
+  const sanitized = sanitizeLlmContent(parsed, text, annotatedLinks);
+  const content = mergeDeterministicContent(sanitized, rules.content);
+  const method: ParserUsed = JSON.stringify(content) === JSON.stringify(sanitized) ? 'groq' : 'groq+rules';
+  const warnings = method === 'groq+rules' ? [LLM_PARTIAL_WARNING] : [];
+  const contactMismatches: CvSemanticIssue[] = [];
+  if (sanitized.contact.email && rules.content.contact.email && normalizedKey(sanitized.contact.email) !== normalizedKey(rules.content.contact.email)) {
+    contactMismatches.push({ section: 'contact', field: 'email', message: 'The email in the extracted contact block differs from the address found in the PDF text.', severity: 'warning' });
+  }
+  const modelPhone = sanitized.contact.phone.replace(/\D/g, '');
+  const rulePhone = rules.content.contact.phone.replace(/\D/g, '');
+  if (modelPhone && rulePhone && modelPhone !== rulePhone) {
+    contactMismatches.push({ section: 'contact', field: 'phone', message: 'The phone number in the extracted contact block differs from the number found in the PDF text.', severity: 'warning' });
+  }
+  return finish(content, text, method, warnings, contactMismatches);
 }

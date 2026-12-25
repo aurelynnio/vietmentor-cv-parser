@@ -50,6 +50,8 @@ describe('compact rules fallback on anonymized CV fixtures', () => {
     });
     expect(result.content.skills.map((group) => group.category)).toEqual(['Languages', 'Backend', 'Tools']);
     expect(result.content.projects[0].name).toBe('CV Insight');
+    expect(result.content.projects[0].description).toBe('');
+    expect(result.content.projects[0].highlights).toHaveLength(2);
     expect(result.warnings).toEqual([]);
   });
 
@@ -72,6 +74,15 @@ describe('compact rules fallback on anonymized CV fixtures', () => {
       fieldOfStudy: 'Công nghệ thông tin',
     });
     expect(result.content.projects[0]).toMatchObject({ endDate: '', isCurrent: true });
+    expect(result.content.projects[0].description).toBe('');
+    expect(result.content.projects[0].highlights).toEqual([
+      'Nền tảng quản lý lộ trình du học cho học viên với bảng tiến độ, nhắc việc và kho tài liệu.',
+      'Tích hợp tìm kiếm toàn văn và xuất báo cáo tiến độ hằng tuần cho phụ huynh.',
+    ]);
+    expect(result.content.additionalSections.flatMap((section) => section.items)).toEqual([
+      'AWS Certified Cloud Practitioner (2023)',
+      'Tiếng Anh: IELTS 7.5',
+    ]);
     expect(JSON.stringify(result.content)).toContain('Đại học Bách khoa');
   });
 
@@ -102,6 +113,24 @@ describe('compact rules fallback on anonymized CV fixtures', () => {
     expect(result.content.projects[0]).toMatchObject({ name: 'CV Builder', role: 'Personal Project' });
     expect(result.content.projects[1]).toMatchObject({ name: 'Study Notes API', url: 'github.com/quocbao/study-notes-api' });
     expect(result.content.additionalSections.flatMap((section) => section.items)).toContain('IELTS 7.0 (2021)');
+  });
+
+  it('keeps a project description separate from its bullet highlights', () => {
+    const result = parseCvWithRules([
+      'Jane Doe',
+      'Projects',
+      'Portfolio | Developer | 2023 - Present',
+      'A small portfolio site for showcasing personal work and experiments.',
+      '- Built with Next.js',
+      '- Deployed on a free hosting tier',
+    ].join('\n'));
+
+    expect(result.content.projects[0]).toMatchObject({
+      name: 'Portfolio',
+      role: 'Developer',
+      description: 'A small portfolio site for showcasing personal work and experiments.',
+      highlights: ['Built with Next.js', 'Deployed on a free hosting tier'],
+    });
   });
 
   it('normalizes present dates and groups a flat skills list', () => {

@@ -152,6 +152,7 @@ const SKIPPED_KEYWORDS: RegExp[] = [
   /\b(activities|volunteer(?:ing)?|involvement)\b/,
   /\b(languages?|interests?|hobbies)\b/,
   /\b(coursework|courses|training)\b/,
+  /\b(chung chi|chung nhan|ngoai ngu|giai thuong|khen thuong|thanh tich|hoat dong|tinh nguyen|so thich|nguoi tham chieu|tham chieu|khoa hoc)\b/,
 ];
 
 export function foldText(value: string): string {
@@ -383,23 +384,63 @@ export function extractContactZone(text: string): ContactZone {
 
 export { compactText };
 
+const REFERENCE_HEADING_KEYS = new Set([
+  'references',
+  'reference',
+  'nguoi tham chieu',
+  'tham chieu',
+]);
+
+function countEmailsOutsideReferences(text: string): number {
+  const lines = text.normalize('NFC').replace(/\r\n?/g, '\n').split('\n');
+  let cutoff = lines.length;
+  for (let index = 0; index < lines.length; index += 1) {
+    const classification = classifyHeading(lines[index]);
+    if (
+      classification?.kind === 'skipped' &&
+      REFERENCE_HEADING_KEYS.has(normalizeKey(classification.title))
+    ) {
+      cutoff = index;
+      break;
+    }
+  }
+
+  const emails = new Set<string>();
+  for (const line of lines.slice(0, cutoff)) {
+    for (const email of line.match(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g) ?? []) {
+      emails.add(email.toLowerCase());
+    }
+  }
+  return emails.size;
+}
+
+function countRepeatedHeadings(text: string): { experience: number; education: number } {
+  let experience = 0;
+  let education = 0;
+  for (const raw of text.normalize('NFC').replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+    if (!line) continue;
+    const classification = classifyHeading(line);
+    if (classification?.kind !== 'section') continue;
+    if (classification.section === 'experience') experience += 1;
+    if (classification.section === 'education') education += 1;
+  }
+  return { experience, education };
+}
+
 /**
  * Detects documents that bundle several CVs (for example a 30-page sample
  * pack). Those cannot be parsed reliably as a single CV.
  */
 export function isLikelyMultiCvDocument(text: string): boolean {
   if (text.length <= 12000) return false;
-  const emails = new Set(
-    (text.match(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g) ?? []).map((email) =>
-      email.toLowerCase(),
-    ),
-  );
-  if (emails.size >= 3) return true;
 
-  const { headings } = detectExplicitSections(text);
-  const experienceHeadings = headings.filter((h) => h.section === 'experience').length;
-  const educationHeadings = headings.filter((h) => h.section === 'education').length;
-  return experienceHeadings >= 3 && educationHeadings >= 2;
+  const { experience, education } = countRepeatedHeadings(text);
+  if (experience >= 3 && education >= 2) return true;
+
+  // Referee emails under a References heading are common in a single CV, so
+  // only emails outside that section count as separate contact blocks.
+  return countEmailsOutsideReferences(text) >= 3;
 }
 
 /**

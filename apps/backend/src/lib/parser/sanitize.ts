@@ -1,5 +1,5 @@
 import type { CVContent, EducationItem } from '@cv/contracts';
-import { createId } from '@cv/contracts';
+import { createId, isValidEmail } from '@cv/contracts';
 import {
   compactText,
   extractContactZone,
@@ -75,10 +75,6 @@ function sanitizeLinks(value: string, zoneCompact: string): string {
   const compact = compactText(trimmed.replace(/^https?:\/\//i, ''));
   if (compact.length < 3) return '';
   return zoneCompact.includes(compact) ? trimmed : '';
-}
-
-function isValidEmail(value: string): boolean {
-  return /^[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}$/.test(value.trim());
 }
 
 function mergeEducationEntries(education: EducationItem[]): EducationItem[] {
