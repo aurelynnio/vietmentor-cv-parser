@@ -8,6 +8,8 @@
 
 CV Studio imports a text-based PDF CV, extracts and reviews its sections, lets the user edit them, saves a draft in the browser, and exports the edited content as a searchable PDF with Vietnamese font support.
 
+AI usage disclosure: see [AI_USAGE.md](AI_USAGE.md).
+
 ## Features
 
 - PDF upload by drag and drop, file picker, or an anonymized sample CV.
