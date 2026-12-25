@@ -4,6 +4,7 @@ import request from 'supertest';
 import { PDFDocument } from 'pdf-lib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
+import { parseRateLimit } from '../../src/middleware/parse-rate-limit';
 import { MAX_FILE_SIZE } from '@cv/contracts';
 import {
   LLM_FALLBACK_WARNING,
@@ -57,6 +58,11 @@ beforeEach(() => {
   delete process.env.GROQ_API_KEY;
   delete process.env.GROQ_MODEL;
   delete process.env.LLM_TIMEOUT_MS;
+  // The rate limiter store is shared across tests; reset local client keys so
+  // the suite never trips the 20-request window.
+  for (const key of ['127.0.0.1', '::ffff:127.0.0.1', '::1']) {
+    void parseRateLimit.resetKey(key);
+  }
 });
 
 afterEach(() => {
@@ -151,6 +157,30 @@ describe('POST /api/parse integration', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data.contact.fullName).toBe('Alex Morgan');
+  });
+
+  it('preserves Vietnamese filenames in the parse metadata', async () => {
+    const response = await send(
+      makeRequest(pdfFile('Nguyễn Văn An - CV.pdf', readFixture('sample-cv-en.pdf'))),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.meta.fileName).toBe('Nguyễn Văn An - CV.pdf');
+  });
+
+  it('returns 429 RATE_LIMITED after the per-IP window limit', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      for (let requestIndex = 0; requestIndex < 20; requestIndex += 1) {
+        const response = await send(makeRequest());
+        expect(response.status).toBe(400);
+      }
+      const limited = await send(makeRequest());
+      expect(limited.status).toBe(429);
+      expect(limited.body.error).toMatchObject({ code: 'RATE_LIMITED' });
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('imports the Vietnamese two-column fixture with its key sections', async () => {

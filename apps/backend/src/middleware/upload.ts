@@ -11,6 +11,8 @@ import { getRequestDiagnostics, logParseRequest, recordStage } from '../http/req
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_SIZE },
+  // Browsers send UTF-8 filenames in multipart headers; busboy defaults to latin1.
+  defParamCharset: 'utf8',
 });
 
 export const uploadFile: RequestHandler = (request, response, next) => {
