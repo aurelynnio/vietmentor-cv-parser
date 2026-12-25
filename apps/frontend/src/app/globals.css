@@ -73,21 +73,6 @@
   background: var(--color-canvas);
 }
 
-.cv-app .site-header {
-  background: var(--color-canvas);
-}
-
-.brand-mark {
-  background: var(--color-brand-800);
-  color: #fbfaf7;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 15px;
-  font-style: italic;
-  font-weight: 700;
-  letter-spacing: -0.08em;
-  padding-right: 2px;
-}
-
 .cv-app,
 .cv-app *,
 .cv-app *::before,

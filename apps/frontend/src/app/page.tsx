@@ -214,20 +214,8 @@ export default function HomePage() {
 
   return (
     <div className="cv-app app-shell flex min-h-screen flex-col">
-      <header className="site-header sticky top-0 z-20 backdrop-blur">
-        <div className="site-header-inner mx-auto flex h-[60px] max-w-[920px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="brand-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-              cv
-            </span>
-            <h1 className="truncate text-[15px] font-semibold tracking-[-0.03em] text-slate-900">
-              CV Studio
-            </h1>
-          </div>
-        </div>
-      </header>
-
       <main className="page-main mx-auto w-full max-w-[920px] flex-1 px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
+        <h1 className="sr-only">CV Studio</h1>
         <div id="workspace-note">
           {isClient ? <CvWorkspace /> : <LoadingWorkspace />}
         </div>
