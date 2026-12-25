@@ -33,7 +33,6 @@ Errors use `ApiErrorEnvelopeSchema`:
 | 422 | `SCANNED_PDF` | No selectable text was found. |
 | 422 | `TOO_MANY_PAGES` | More than 20 pages. |
 | 422 | `TEXT_TOO_LONG` | More than 60,000 extracted characters. |
-| 422 | `MULTI_CV_DOCUMENT` | Document appears to contain multiple CVs. |
 | 429 | `RATE_LIMITED` | Client exceeded the request limit. |
 | 500 | `INTERNAL_ERROR` | Unexpected server error. |
 

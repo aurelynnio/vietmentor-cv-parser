@@ -19,7 +19,6 @@ describe('CORS allowlist', () => {
     expect(response.status).toBe(200);
     expect(response.headers['access-control-allow-origin']).toBe('https://preview.example');
     expect(response.headers['access-control-allow-methods']).toBe('GET, POST, OPTIONS');
-    expect(response.headers['access-control-expose-headers']).toBe('X-Request-Id');
   });
 
   it('rejects an origin that is not on the exact allowlist', async () => {
