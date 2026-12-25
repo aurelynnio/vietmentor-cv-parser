@@ -8,8 +8,7 @@ import { isPresentMarker } from '@/lib/date-utils';
 import { createEmptyExperience, type CVContent } from '@cv/contracts';
 
 export function ExperienceEditor() {
-  const { control, getValues, register, setValue } =
-    useFormContext<CVContent>();
+  const { control, getValues, register, setValue } = useFormContext<CVContent>();
   const { errors } = useFormState({ control, name: 'experience', exact: false });
   const { append, fields, move, remove } = useFieldArray({
     control,
@@ -17,10 +16,7 @@ export function ExperienceEditor() {
   });
   const value = useWatch({ control, name: 'experience' }) ?? [];
 
-  const updateHighlights = (
-    entryIndex: number,
-    update: (current: string[]) => string[],
-  ) => {
+  const updateHighlights = (entryIndex: number, update: (current: string[]) => string[]) => {
     const name = `experience.${entryIndex}.highlights` as const;
     setValue(name, update(getValues(name)), { shouldDirty: true });
   };
@@ -52,15 +48,10 @@ export function ExperienceEditor() {
         const startDateError = errors.experience?.[index]?.startDate?.message;
         const dateError = errors.experience?.[index]?.endDate?.message;
         const label = item.role.trim() || 'experience entry';
-        const endDateRegistration = register(
-          `experience.${index}.endDate` as const,
-        );
+        const endDateRegistration = register(`experience.${index}.endDate` as const);
 
         return (
-          <article
-            key={field.id}
-            className="rounded-lg border border-slate-300 bg-slate-50 p-4"
-          >
+          <article key={field.id} className="rounded-lg border border-slate-300 bg-slate-50 p-4">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Experience {index + 1}
@@ -121,9 +112,7 @@ export function ExperienceEditor() {
                 id={`experience-${item.id}-end`}
                 label="End date"
                 disabled={item.isCurrent}
-                placeholder={
-                  item.isCurrent ? 'Present' : 'e.g. 06/2024 or Present'
-                }
+                placeholder={item.isCurrent ? 'Present' : 'e.g. 06/2024 or Present'}
                 error={dateError}
                 helper={
                   item.isCurrent
@@ -174,9 +163,7 @@ export function ExperienceEditor() {
                 <p className="text-sm font-medium text-slate-800">Highlights</p>
                 <Button
                   variant="secondary"
-                  onClick={() =>
-                    updateHighlights(index, (highlights) => [...highlights, ''])
-                  }
+                  onClick={() => updateHighlights(index, (highlights) => [...highlights, ''])}
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Add bullet
@@ -190,10 +177,7 @@ export function ExperienceEditor() {
               ) : (
                 <div className="mt-2 space-y-2">
                   {item.highlights.map((highlight, highlightIndex) => (
-                    <div
-                      key={`${item.id}-${highlightIndex}`}
-                      className="flex items-start gap-2"
-                    >
+                    <div key={`${item.id}-${highlightIndex}`} className="flex items-start gap-2">
                       <TextAreaField
                         id={`experience-${item.id}-highlight-${highlightIndex}`}
                         label={`Highlight ${highlightIndex + 1} for ${label}`}
@@ -204,9 +188,7 @@ export function ExperienceEditor() {
                         onChange={(event) =>
                           updateHighlights(index, (highlights) =>
                             highlights.map((current, currentIndex) =>
-                              currentIndex === highlightIndex
-                                ? event.target.value
-                                : current,
+                              currentIndex === highlightIndex ? event.target.value : current,
                             ),
                           )
                         }
@@ -218,10 +200,7 @@ export function ExperienceEditor() {
                         label={`Remove highlight ${highlightIndex + 1} for ${label}`}
                         onClick={() =>
                           updateHighlights(index, (highlights) =>
-                            highlights.filter(
-                              (_, currentIndex) =>
-                                currentIndex !== highlightIndex,
-                            ),
+                            highlights.filter((_, currentIndex) => currentIndex !== highlightIndex),
                           )
                         }
                       >

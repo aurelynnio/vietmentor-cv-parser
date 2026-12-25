@@ -1,12 +1,7 @@
 import type { ErrorRequestHandler } from 'express';
 import { API_ERROR_MESSAGES, type ApiErrorEnvelope } from '@cv/contracts';
 
-export const errorHandler: ErrorRequestHandler = (
-  error: unknown,
-  _request,
-  response,
-  next,
-) => {
+export const errorHandler: ErrorRequestHandler = (error: unknown, _request, response, next) => {
   if (response.headersSent) {
     next(error);
     return;

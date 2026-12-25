@@ -28,15 +28,15 @@ export function isValidUrl(value: string): boolean {
   if (!trimmed || /\s/.test(trimmed)) return false;
   try {
     const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`);
-    return (url.protocol === 'http:' || url.protocol === 'https:') &&
-      isValidHostname(url.hostname);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && isValidHostname(url.hostname);
   } catch {
     return false;
   }
 }
 
 export const EMAIL_ERROR_MESSAGE = 'Enter a valid email address, like name@example.com.';
-export const URL_ERROR_MESSAGE = 'Enter a valid URL, like https://example.com or github.com/username.';
+export const URL_ERROR_MESSAGE =
+  'Enter a valid URL, like https://example.com or github.com/username.';
 
 export function validateEmail(value: string): string | null {
   const trimmed = value.trim();

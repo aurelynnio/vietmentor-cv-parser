@@ -8,8 +8,7 @@ import { createEmptyProject, type CVContent } from '@cv/contracts';
 import { isPresentMarker } from '@/lib/date-utils';
 
 export function ProjectsEditor() {
-  const { control, getValues, register, setValue } =
-    useFormContext<CVContent>();
+  const { control, getValues, register, setValue } = useFormContext<CVContent>();
   const { errors } = useFormState({ control, name: 'projects', exact: false });
   const { append, fields, remove } = useFieldArray({
     control,
@@ -17,18 +16,12 @@ export function ProjectsEditor() {
   });
   const value = useWatch({ control, name: 'projects' }) ?? [];
 
-  const updateTechnologies = (
-    entryIndex: number,
-    update: (current: string[]) => string[],
-  ) => {
+  const updateTechnologies = (entryIndex: number, update: (current: string[]) => string[]) => {
     const name = `projects.${entryIndex}.technologies` as const;
     setValue(name, update(getValues(name)), { shouldDirty: true });
   };
 
-  const updateHighlights = (
-    entryIndex: number,
-    update: (current: string[]) => string[],
-  ) => {
+  const updateHighlights = (entryIndex: number, update: (current: string[]) => string[]) => {
     const name = `projects.${entryIndex}.highlights` as const;
     setValue(name, update(getValues(name)), { shouldDirty: true });
   };
@@ -64,19 +57,12 @@ export function ProjectsEditor() {
         const endDateRegistration = register(`projects.${index}.endDate` as const);
 
         return (
-          <article
-            key={field.id}
-            className="rounded-lg border border-slate-300 bg-slate-50 p-4"
-          >
+          <article key={field.id} className="rounded-lg border border-slate-300 bg-slate-50 p-4">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Project {index + 1}
               </p>
-              <IconButton
-                variant="danger"
-                label={`Remove ${label}`}
-                onClick={() => remove(index)}
-              >
+              <IconButton variant="danger" label={`Remove ${label}`} onClick={() => remove(index)}>
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </IconButton>
             </div>
@@ -125,19 +111,37 @@ export function ProjectsEditor() {
                 onBlur={(event) => {
                   endDateRegistration.onBlur(event);
                   if (!item.isCurrent && isPresentMarker(event.target.value)) {
-                    setValue(`projects.${index}.isCurrent`, true, { shouldDirty: true, shouldValidate: true });
-                    setValue(`projects.${index}.endDate`, '', { shouldDirty: true, shouldValidate: true });
+                    setValue(`projects.${index}.isCurrent`, true, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                    setValue(`projects.${index}.endDate`, '', {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
                   }
                 }}
               />
             </div>
 
             <label className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-medium text-slate-800">
-              <input type="checkbox" checked={item.isCurrent} onChange={(event) => {
-                const isCurrent = event.target.checked;
-                setValue(`projects.${index}.isCurrent`, isCurrent, { shouldDirty: true, shouldValidate: true });
-                if (isCurrent) setValue(`projects.${index}.endDate`, '', { shouldDirty: true, shouldValidate: true });
-              }} className="h-5 w-5 accent-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-700 focus-visible:ring-offset-2" />
+              <input
+                type="checkbox"
+                checked={item.isCurrent}
+                onChange={(event) => {
+                  const isCurrent = event.target.checked;
+                  setValue(`projects.${index}.isCurrent`, isCurrent, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                  if (isCurrent)
+                    setValue(`projects.${index}.endDate`, '', {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                }}
+                className="h-5 w-5 accent-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-700 focus-visible:ring-offset-2"
+              />
               This project is ongoing
             </label>
 
@@ -156,9 +160,7 @@ export function ProjectsEditor() {
                 <p className="text-sm font-medium text-slate-800">Technologies</p>
                 <Button
                   variant="secondary"
-                  onClick={() =>
-                    updateTechnologies(index, (items) => [...items, ''])
-                  }
+                  onClick={() => updateTechnologies(index, (items) => [...items, ''])}
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Add technology
@@ -166,16 +168,11 @@ export function ProjectsEditor() {
               </div>
 
               {item.technologies.length === 0 ? (
-                <p className="mt-2 text-sm text-slate-600">
-                  No technologies listed yet.
-                </p>
+                <p className="mt-2 text-sm text-slate-600">No technologies listed yet.</p>
               ) : (
                 <div className="mt-2 space-y-2">
                   {item.technologies.map((tech, techIndex) => (
-                    <div
-                      key={`${item.id}-tech-${techIndex}`}
-                      className="flex items-start gap-2"
-                    >
+                    <div key={`${item.id}-tech-${techIndex}`} className="flex items-start gap-2">
                       <TextField
                         id={`project-${item.id}-tech-${techIndex}`}
                         label={`Technology ${techIndex + 1} for ${label}`}
@@ -184,9 +181,7 @@ export function ProjectsEditor() {
                         onChange={(event) =>
                           updateTechnologies(index, (items) =>
                             items.map((current, currentIndex) =>
-                              currentIndex === techIndex
-                                ? event.target.value
-                                : current,
+                              currentIndex === techIndex ? event.target.value : current,
                             ),
                           )
                         }
@@ -198,9 +193,7 @@ export function ProjectsEditor() {
                         label={`Remove technology ${tech.trim() || techIndex + 1} from ${label}`}
                         onClick={() =>
                           updateTechnologies(index, (items) =>
-                            items.filter(
-                              (_, currentIndex) => currentIndex !== techIndex,
-                            ),
+                            items.filter((_, currentIndex) => currentIndex !== techIndex),
                           )
                         }
                       >
@@ -217,9 +210,7 @@ export function ProjectsEditor() {
                 <p className="text-sm font-medium text-slate-800">Highlights</p>
                 <Button
                   variant="secondary"
-                  onClick={() =>
-                    updateHighlights(index, (items) => [...items, ''])
-                  }
+                  onClick={() => updateHighlights(index, (items) => [...items, ''])}
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Add bullet
@@ -247,9 +238,7 @@ export function ProjectsEditor() {
                         onChange={(event) =>
                           updateHighlights(index, (items) =>
                             items.map((current, currentIndex) =>
-                              currentIndex === highlightIndex
-                                ? event.target.value
-                                : current,
+                              currentIndex === highlightIndex ? event.target.value : current,
                             ),
                           )
                         }
@@ -261,10 +250,7 @@ export function ProjectsEditor() {
                         label={`Remove highlight ${highlightIndex + 1} for ${label}`}
                         onClick={() =>
                           updateHighlights(index, (items) =>
-                            items.filter(
-                              (_, currentIndex) =>
-                                currentIndex !== highlightIndex,
-                            ),
+                            items.filter((_, currentIndex) => currentIndex !== highlightIndex),
                           )
                         }
                       >

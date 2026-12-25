@@ -62,11 +62,7 @@ export function isPlaceholderValue(value: string): boolean {
  * @param rawText - Văn bản CV gốc.
  * @returns `true` nếu có một dòng chứa cả hai.
  */
-function isLocationDerivedName(
-  fullName: string,
-  location: string,
-  rawText: string,
-): boolean {
+function isLocationDerivedName(fullName: string, location: string, rawText: string): boolean {
   if (!fullName || !location) return false;
   const nameFolded = foldText(fullName).trim();
   const locationFolded = foldText(location).trim();
@@ -117,10 +113,7 @@ export function sanitizeLlmContent(
   let fullName = original.fullName.trim();
   if (!fullName || isPlaceholderValue(fullName) || !looksLikePersonName(fullName)) {
     fullName = candidateName;
-  } else if (
-    isLocationDerivedName(fullName, original.location, rawText) &&
-    candidateName
-  ) {
+  } else if (isLocationDerivedName(fullName, original.location, rawText) && candidateName) {
     fullName = candidateName;
   }
 

@@ -31,10 +31,7 @@ const SECTION_ICONS: Record<SectionKey, ReactNode> = {
   additional: <BadgeCheck className="h-4 w-4" aria-hidden="true" />,
 };
 
-const PARSER_LABELS: Record<
-  ParserUsed,
-  { label: string; className: string }
-> = {
+const PARSER_LABELS: Record<ParserUsed, { label: string; className: string }> = {
   rules: {
     label: 'Rule-based',
     className: 'border-emerald-300 bg-emerald-50 text-emerald-800',
@@ -70,9 +67,7 @@ function getSectionCount(data: CVData, section: SectionKey): number {
         ...(data.contact.otherDetails ?? []),
       ]);
     case 'summary':
-      return data.summary.trim()
-        ? data.summary.trim().split(/\s+/).length
-        : 0;
+      return data.summary.trim() ? data.summary.trim().split(/\s+/).length : 0;
     case 'experience':
       return data.experience.length;
     case 'education':
@@ -94,13 +89,7 @@ function countLabel(section: SectionKey, count: number): string {
   return `${count} entr${count === 1 ? 'y' : 'ies'}`;
 }
 
-function SectionPreview({
-  data,
-  section,
-}: {
-  data: CVData;
-  section: SectionKey;
-}) {
+function SectionPreview({ data, section }: { data: CVData; section: SectionKey }) {
   switch (section) {
     case 'contact': {
       const lines = [
@@ -128,9 +117,7 @@ function SectionPreview({
     }
     case 'summary':
       return data.summary.trim() ? (
-        <p className="line-clamp-4 break-words text-sm leading-6 text-slate-700">
-          {data.summary}
-        </p>
+        <p className="line-clamp-4 break-words text-sm leading-6 text-slate-700">{data.summary}</p>
       ) : null;
     case 'experience': {
       if (data.experience.length === 0) return null;
@@ -138,16 +125,12 @@ function SectionPreview({
         <ul className="space-y-1.5 text-sm text-slate-700">
           {data.experience.slice(0, 2).map((item) => (
             <li key={item.id} className="break-words">
-              <span className="font-medium text-slate-900">
-                {item.role || 'Untitled role'}
-              </span>
+              <span className="font-medium text-slate-900">{item.role || 'Untitled role'}</span>
               {item.company ? ` · ${item.company}` : ''}
             </li>
           ))}
           {data.experience.length > 2 ? (
-            <li className="text-xs text-slate-600">
-              +{data.experience.length - 2} more
-            </li>
+            <li className="text-xs text-slate-600">+{data.experience.length - 2} more</li>
           ) : null}
         </ul>
       );
@@ -165,9 +148,7 @@ function SectionPreview({
             </li>
           ))}
           {data.education.length > 2 ? (
-            <li className="text-xs text-slate-600">
-              +{data.education.length - 2} more
-            </li>
+            <li className="text-xs text-slate-600">+{data.education.length - 2} more</li>
           ) : null}
         </ul>
       );
@@ -178,16 +159,12 @@ function SectionPreview({
         <div className="space-y-1.5 text-sm text-slate-700">
           {data.skills.slice(0, 3).map((group) => (
             <p key={group.id} className="break-words">
-              <span className="font-medium text-slate-900">
-                {group.category || 'General'}:
-              </span>{' '}
+              <span className="font-medium text-slate-900">{group.category || 'General'}:</span>{' '}
               {group.items.join(', ') || 'No items yet'}
             </p>
           ))}
           {data.skills.length > 3 ? (
-            <p className="text-xs text-slate-600">
-              +{data.skills.length - 3} more groups
-            </p>
+            <p className="text-xs text-slate-600">+{data.skills.length - 3} more groups</p>
           ) : null}
         </div>
       );
@@ -198,23 +175,30 @@ function SectionPreview({
         <ul className="space-y-1.5 text-sm text-slate-700">
           {data.projects.slice(0, 2).map((item) => (
             <li key={item.id} className="break-words">
-              <span className="font-medium text-slate-900">
-                {item.name || 'Untitled project'}
-              </span>
+              <span className="font-medium text-slate-900">{item.name || 'Untitled project'}</span>
               {item.role ? ` · ${item.role}` : ''}
             </li>
           ))}
           {data.projects.length > 2 ? (
-            <li className="text-xs text-slate-600">
-              +{data.projects.length - 2} more
-            </li>
+            <li className="text-xs text-slate-600">+{data.projects.length - 2} more</li>
           ) : null}
         </ul>
       );
     }
     case 'additional': {
       if (data.additionalSections.length === 0) return null;
-      return <ul className="space-y-2 text-sm text-slate-700">{data.additionalSections.slice(0, 3).map((section) => <li key={section.id} className="break-words"><span className="font-medium text-slate-900">{section.title || 'Additional information'}:</span> {section.items.slice(0, 2).join(' · ')}</li>)}</ul>;
+      return (
+        <ul className="space-y-2 text-sm text-slate-700">
+          {data.additionalSections.slice(0, 3).map((section) => (
+            <li key={section.id} className="break-words">
+              <span className="font-medium text-slate-900">
+                {section.title || 'Additional information'}:
+              </span>{' '}
+              {section.items.slice(0, 2).join(' · ')}
+            </li>
+          ))}
+        </ul>
+      );
     }
   }
 }
@@ -253,15 +237,11 @@ export function ReviewPanel({
               Review parsed sections
             </h2>
             <p className="mt-1.5 text-sm leading-6 text-slate-600">
-              Here is what we found in your PDF. Check each section, then fix
-              anything that needs attention.
+              Here is what we found in your PDF. Check each section, then fix anything that needs
+              attention.
             </p>
           </div>
-          <Button
-            variant="secondary"
-            onClick={onUploadNew}
-            className="w-full sm:w-auto"
-          >
+          <Button variant="secondary" onClick={onUploadNew} className="w-full sm:w-auto">
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             Upload new CV
           </Button>
@@ -270,13 +250,9 @@ export function ReviewPanel({
         <div className="tabular-meta mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <FileText className="h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
-            <span className="break-all font-medium text-slate-900">
-              {data.meta.fileName}
-            </span>
+            <span className="break-all font-medium text-slate-900">{data.meta.fileName}</span>
           </span>
-          <span className="whitespace-nowrap">
-            {formatFileSize(data.meta.fileSize)}
-          </span>
+          <span className="whitespace-nowrap">{formatFileSize(data.meta.fileSize)}</span>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-semibold ${parser.className}`}
           >
@@ -292,11 +268,7 @@ export function ReviewPanel({
         </div>
 
         {data.meta.warnings.length > 0 ? (
-          <AlertBanner
-            tone="warning"
-            title="Please double-check these notes"
-            className="mt-4"
-          >
+          <AlertBanner tone="warning" title="Please double-check these notes" className="mt-4">
             <ul className="list-disc space-y-1 pl-4">
               {data.meta.warnings.map((warning, index) => (
                 <li key={`${warning}-${index}`} className="break-words">
@@ -341,13 +313,23 @@ export function ReviewPanel({
                 <div className="mt-3 min-h-[72px] flex-1">
                   {isEmpty ? (
                     <p className="text-sm leading-6 text-slate-600">
-                      Not detected in this PDF. You can add it manually in the
-                      editor.
+                      Not detected in this PDF. You can add it manually in the editor.
                     </p>
                   ) : (
                     <SectionPreview data={data} section={section} />
                   )}
-                  {data.meta.sectionReview.find((flag) => flag.section === section)?.needsReview ? <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-900"><p className="font-semibold">Needs review</p><ul className="mt-1 list-disc space-y-0.5 pl-4">{data.meta.sectionReview.find((flag) => flag.section === section)?.reasons.map((reason, index) => <li key={`${section}-${index}`}>{reason}</li>)}</ul></div> : null}
+                  {data.meta.sectionReview.find((flag) => flag.section === section)?.needsReview ? (
+                    <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+                      <p className="font-semibold">Needs review</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                        {data.meta.sectionReview
+                          .find((flag) => flag.section === section)
+                          ?.reasons.map((reason, index) => (
+                            <li key={`${section}-${index}`}>{reason}</li>
+                          ))}
+                      </ul>
+                    </div>
+                  ) : null}
                 </div>
 
                 <Button
@@ -367,19 +349,13 @@ export function ReviewPanel({
 
       <section className="review-next flex flex-col gap-3 rounded-xl border border-slate-300 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-slate-900">
-            Ready to refine your CV?
-          </p>
+          <p className="text-sm font-semibold text-slate-900">Ready to refine your CV?</p>
           <p className="mt-0.5 text-sm text-slate-600">
             Changes save automatically in this browser.
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button
-            variant="secondary"
-            onClick={onContinueToExport}
-            className="w-full sm:w-auto"
-          >
+          <Button variant="secondary" onClick={onContinueToExport} className="w-full sm:w-auto">
             Continue to export
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>

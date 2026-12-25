@@ -12,7 +12,20 @@ describe('cvEditorSchema', () => {
   it('accepts optional empty fields and bare valid domains', () => {
     const content = createEmptyContent();
     content.contact.links.push({ id: 'link-1', label: 'GitHub', url: 'github.com/example' });
-    content.projects = [{ id: 'project-1', name: 'CV tool', role: '', description: '', url: 'example.com/project', startDate: '2024', endDate: '', isCurrent: false, technologies: [], highlights: [] }];
+    content.projects = [
+      {
+        id: 'project-1',
+        name: 'CV tool',
+        role: '',
+        description: '',
+        url: 'example.com/project',
+        startDate: '2024',
+        endDate: '',
+        isCurrent: false,
+        technologies: [],
+        highlights: [],
+      },
+    ];
     expect(cvEditorSchema.safeParse(content).success).toBe(true);
   });
 
@@ -20,9 +33,46 @@ describe('cvEditorSchema', () => {
     const content = createEmptyContent();
     content.contact.email = 'not-an-email';
     content.contact.links.push({ id: 'link-1', label: 'LinkedIn', url: 'not a url' });
-    content.experience = [{ id: 'experience-1', role: '', company: '', location: '', startDate: '2024', endDate: '2022', isCurrent: false, highlights: [] }];
-    content.education = [{ id: 'education-1', institution: '', degree: '', fieldOfStudy: '', location: '', startDate: '2024', endDate: '2022', isCurrent: false, gpa: '', details: [] }];
-    content.projects = [{ id: 'project-1', name: '', role: '', description: '', url: 'not a url', startDate: '2024', endDate: '2022', isCurrent: false, technologies: [], highlights: [] }];
+    content.experience = [
+      {
+        id: 'experience-1',
+        role: '',
+        company: '',
+        location: '',
+        startDate: '2024',
+        endDate: '2022',
+        isCurrent: false,
+        highlights: [],
+      },
+    ];
+    content.education = [
+      {
+        id: 'education-1',
+        institution: '',
+        degree: '',
+        fieldOfStudy: '',
+        location: '',
+        startDate: '2024',
+        endDate: '2022',
+        isCurrent: false,
+        gpa: '',
+        details: [],
+      },
+    ];
+    content.projects = [
+      {
+        id: 'project-1',
+        name: '',
+        role: '',
+        description: '',
+        url: 'not a url',
+        startDate: '2024',
+        endDate: '2022',
+        isCurrent: false,
+        technologies: [],
+        highlights: [],
+      },
+    ];
 
     const result = cvEditorSchema.safeParse(content);
     expect(result.success).toBe(false);
@@ -40,7 +90,13 @@ describe('cvEditorSchema', () => {
     const content = createEmptyContent();
     content.experience = [
       { ...createEmptyExperience(), id: 'experience-1', startDate: 'sometime' },
-      { ...createEmptyExperience(), id: 'experience-2', startDate: '2023', endDate: 'next year', isCurrent: true },
+      {
+        ...createEmptyExperience(),
+        id: 'experience-2',
+        startDate: '2023',
+        endDate: 'next year',
+        isCurrent: true,
+      },
     ];
     content.education = [
       { ...createEmptyEducation(), id: 'education-1', startDate: 'sometime', endDate: '' },

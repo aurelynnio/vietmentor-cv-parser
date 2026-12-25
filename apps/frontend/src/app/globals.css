@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
   --color-canvas: #f5f2eb;
@@ -52,7 +52,12 @@
     margin: 0;
     background-color: var(--color-canvas);
     color: var(--color-slate-900);
-    font-family: var(--font-app), ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family:
+      var(--font-app),
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      sans-serif;
     text-rendering: optimizeLegibility;
   }
 
@@ -111,11 +116,11 @@
   padding-inline: 12px;
 }
 
-.cv-app .step-node[aria-current="step"] {
+.cv-app .step-node[aria-current='step'] {
   background: var(--color-brand-100);
 }
 
-.cv-app .step-node[aria-current="step"] > span:first-child {
+.cv-app .step-node[aria-current='step'] > span:first-child {
   animation: step-selection 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -129,7 +134,7 @@
 .cv-app .export-intro,
 .cv-app .export-actions,
 .cv-app .edit-filebar,
-.cv-app [aria-labelledby="editor-heading"] {
+.cv-app [aria-labelledby='editor-heading'] {
   background: var(--color-canvas);
 }
 
@@ -177,8 +182,8 @@
 .cv-app .upload-title,
 .cv-app .review-intro h2,
 .cv-app .export-intro h2,
-.cv-app [aria-labelledby="editor-heading"] h2 {
-  font-family: Georgia, "Times New Roman", serif;
+.cv-app [aria-labelledby='editor-heading'] h2 {
+  font-family: Georgia, 'Times New Roman', serif;
   font-weight: 500;
   letter-spacing: -0.045em;
 }
@@ -277,48 +282,53 @@
   opacity: 1;
 }
 
-
-
-.cv-app .field-control[aria-invalid="true"] {
+.cv-app .field-control[aria-invalid='true'] {
   border-color: #c4483d;
 }
 
-.cv-app input[type="checkbox"] {
+.cv-app input[type='checkbox'] {
   accent-color: var(--color-brand-700);
 }
 
-.cv-app nav[aria-label="CV sections"] {
+.cv-app nav[aria-label='CV sections'] {
   padding: 10px;
 }
 
-.cv-app nav[aria-label="CV sections"] button {
+.cv-app nav[aria-label='CV sections'] button {
   border-radius: 8px;
   transform-origin: center;
 }
 
-.cv-app nav[aria-label="CV sections"] button[aria-pressed="true"] {
+.cv-app nav[aria-label='CV sections'] button[aria-pressed='true'] {
   background: var(--color-brand-50);
   color: var(--color-brand-950);
 }
 
-.cv-app nav[aria-label="CV sections"] button[aria-pressed="true"] .section-count {
+.cv-app nav[aria-label='CV sections'] button[aria-pressed='true'] .section-count {
   background: var(--color-brand-100);
   color: var(--color-brand-800);
 }
 
-.cv-app nav[aria-label="CV sections"] button[aria-pressed="true"] > span:first-child > span:first-child svg {
+.cv-app
+  nav[aria-label='CV sections']
+  button[aria-pressed='true']
+  > span:first-child
+  > span:first-child
+  svg {
   animation: section-selection 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.cv-app nav[aria-label="CV sections"] button .section-count {
-  transition: background-color 160ms ease, color 160ms ease;
+.cv-app nav[aria-label='CV sections'] button .section-count {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
 }
 
-.cv-app nav[aria-label="CV sections"] button:last-child:active:not(:disabled) svg {
+.cv-app nav[aria-label='CV sections'] button:last-child:active:not(:disabled) svg {
   transform: translateY(2px);
 }
 
-.cv-app [aria-labelledby="editor-heading"] article.rounded-lg {
+.cv-app [aria-labelledby='editor-heading'] article.rounded-lg {
   border-radius: 10px;
   background: var(--color-canvas);
 }
@@ -333,7 +343,7 @@
   background: var(--color-canvas);
 }
 
-.cv-app .loading-workspace [class*="animate-pulse"] {
+.cv-app .loading-workspace [class*='animate-pulse'] {
   background-color: var(--color-slate-100);
 }
 

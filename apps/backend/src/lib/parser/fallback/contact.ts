@@ -83,10 +83,7 @@ function findPhoneInLines(lines: string[]): string {
 function isUsableWebsite(value: string): boolean {
   const trimmed = value.trim();
   return Boolean(
-    trimmed &&
-    !isPlaceholderValue(trimmed) &&
-    !/^[^a-z]*$/i.test(trimmed) &&
-    isValidUrl(trimmed),
+    trimmed && !isPlaceholderValue(trimmed) && !/^[^a-z]*$/i.test(trimmed) && isValidUrl(trimmed),
   );
 }
 
@@ -189,8 +186,7 @@ export function parseContact(lines: string[], fullText: string): CVContent['cont
   const seenUrls = new Set<string>();
   for (const rawUrl of urls) {
     const url = rawUrl.trim();
-    if (/^\d+(?:\.\d+)+$/.test(url) || isPlaceholderValue(url) || !isUsableWebsite(url))
-      continue;
+    if (/^\d+(?:\.\d+)+$/.test(url) || isPlaceholderValue(url) || !isUsableWebsite(url)) continue;
     if (contact.location && normalizeKey(url) === normalizeKey(contact.location)) continue;
     const normalizedUrl = extractFirstValidUrl(url);
     if (!normalizedUrl) continue;

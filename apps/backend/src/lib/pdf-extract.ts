@@ -1,13 +1,5 @@
-import {
-  extractLinkItems,
-  extractTextItems,
-  getDocumentProxy,
-  inspectPages,
-} from 'unpdf';
-import {
-  MAX_EXTRACTED_TEXT_CHARS,
-  MAX_PDF_PAGES,
-} from '@cv/contracts';
+import { extractLinkItems, extractTextItems, getDocumentProxy, inspectPages } from 'unpdf';
+import { MAX_EXTRACTED_TEXT_CHARS, MAX_PDF_PAGES } from '@cv/contracts';
 import { LOW_TEXT_WARNING_THRESHOLD } from './constants';
 import { PdfExtractionError } from './pdf/errors';
 import type { PdfExtractionResult } from './pdf/types';
@@ -38,12 +30,17 @@ function groupLines(items: TextItem[], gutter: number | null, pageWidth: number)
 
   for (const item of usable) {
     const tolerance = Math.max(2, Math.min(item.height, item.fontSize || item.height) * 0.45);
-    const lane: PositionedLine['lane'] = gutter === null
-      ? 'full'
-      : item.width > pageWidth * 0.5
+    const lane: PositionedLine['lane'] =
+      gutter === null
         ? 'full'
-        : item.x + item.width / 2 < gutter ? 'left' : 'right';
-    let line = lines.find((candidate) => candidate.lane === lane && Math.abs(candidate.y - item.y) <= tolerance);
+        : item.width > pageWidth * 0.5
+          ? 'full'
+          : item.x + item.width / 2 < gutter
+            ? 'left'
+            : 'right';
+    let line = lines.find(
+      (candidate) => candidate.lane === lane && Math.abs(candidate.y - item.y) <= tolerance,
+    );
     if (!line) {
       line = { y: item.y, lane, items: [] };
       lines.push(line);
@@ -51,20 +48,28 @@ function groupLines(items: TextItem[], gutter: number | null, pageWidth: number)
     line.items.push(item);
   }
 
-  return lines.map(({ y, lane, items: row }) => {
-    row.sort((a, b) => a.x - b.x);
-    const text = row.map((item) => item.str).join(' ').replace(/\s+/g, ' ').trim();
-    return {
-      y,
-      x: Math.min(...row.map((item) => item.x)),
-      width: Math.max(...row.map((item) => item.x + item.width)) - Math.min(...row.map((item) => item.x)),
-      lane,
-      text,
-      fontSize: Math.max(...row.map((item) => item.fontSize || 0)),
-      fontFamily: [...new Set(row.map((item) => item.fontFamily).filter(Boolean))].join(' '),
-      isBold: row.some((item) => /(?:bold|semibold|demi|heavy|black)/i.test(item.fontFamily)),
-    };
-  }).sort((a, b) => b.y - a.y || a.x - b.x);
+  return lines
+    .map(({ y, lane, items: row }) => {
+      row.sort((a, b) => a.x - b.x);
+      const text = row
+        .map((item) => item.str)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return {
+        y,
+        x: Math.min(...row.map((item) => item.x)),
+        width:
+          Math.max(...row.map((item) => item.x + item.width)) -
+          Math.min(...row.map((item) => item.x)),
+        lane,
+        text,
+        fontSize: Math.max(...row.map((item) => item.fontSize || 0)),
+        fontFamily: [...new Set(row.map((item) => item.fontFamily).filter(Boolean))].join(' '),
+        isBold: row.some((item) => /(?:bold|semibold|demi|heavy|black)/i.test(item.fontFamily)),
+      };
+    })
+    .sort((a, b) => b.y - a.y || a.x - b.x);
 }
 
 function median(values: number[]): number {
@@ -73,7 +78,7 @@ function median(values: number[]): number {
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0
     ? ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
-    : sorted[middle] ?? 0;
+    : (sorted[middle] ?? 0);
 }
 
 function getVisualHeadingHints(lines: PositionedLine[]): string[] {
@@ -131,7 +136,9 @@ function findColumnGutter(items: TextItem[]): number | null {
 
 function reconstructPage(items: TextItem[]): { text: string; visualHeadingHints: string[] } {
   const gutter = findColumnGutter(items);
-  const pageWidth = Math.max(...items.map((item) => item.x + item.width)) - Math.min(...items.map((item) => item.x));
+  const pageWidth =
+    Math.max(...items.map((item) => item.x + item.width)) -
+    Math.min(...items.map((item) => item.x));
   const lines = groupLines(items, gutter, pageWidth);
   const visualHeadingHints = getVisualHeadingHints(lines);
   if (gutter === null) {
@@ -147,11 +154,14 @@ function reconstructPage(items: TextItem[]): { text: string; visualHeadingHints:
     top = heading.y;
   }
   segments.push({ top, bottom: Number.NEGATIVE_INFINITY });
-  if (boundaries.length === 0) segments.splice(0, segments.length, { top, bottom: Number.NEGATIVE_INFINITY });
+  if (boundaries.length === 0)
+    segments.splice(0, segments.length, { top, bottom: Number.NEGATIVE_INFINITY });
 
   const output: string[] = [];
   for (const segment of segments) {
-    const inSegment = lines.filter((line) => line.y < segment.top && line.y > segment.bottom && !spanning.includes(line));
+    const inSegment = lines.filter(
+      (line) => line.y < segment.top && line.y > segment.bottom && !spanning.includes(line),
+    );
     const left = inSegment.filter((line) => line.lane === 'left').map((line) => line.text);
     const right = inSegment.filter((line) => line.lane === 'right').map((line) => line.text);
     if (left.length) output.push(left.join('\n'));
@@ -181,14 +191,23 @@ export async function extractPdfText(data: Uint8Array): Promise<PdfExtractionRes
       extractLinkItems(pdf),
     ]);
     const pages = textResult.items.map(reconstructPage);
-    const text = pages.map((page) => page.text).join('\n\n').normalize('NFC').trim();
+    const text = pages
+      .map((page) => page.text)
+      .join('\n\n')
+      .normalize('NFC')
+      .trim();
     if (text.length > MAX_EXTRACTED_TEXT_CHARS) {
       throw new PdfExtractionError('TEXT_TOO_LONG');
     }
 
-    const visibleChars = inspection.pages.reduce((total, page) => total + page.textLength - page.invisibleTextLength, 0);
-    const scanLikePages = inspection.pages.filter((page) =>
-      page.textLength - page.invisibleTextLength < LOW_TEXT_WARNING_THRESHOLD && page.imageCoverage > 0.35,
+    const visibleChars = inspection.pages.reduce(
+      (total, page) => total + page.textLength - page.invisibleTextLength,
+      0,
+    );
+    const scanLikePages = inspection.pages.filter(
+      (page) =>
+        page.textLength - page.invisibleTextLength < LOW_TEXT_WARNING_THRESHOLD &&
+        page.imageCoverage > 0.35,
     );
     if (!/\p{L}|\p{N}/u.test(text) || visibleChars === 0) {
       throw new PdfExtractionError('SCANNED_PDF');
@@ -196,10 +215,14 @@ export async function extractPdfText(data: Uint8Array): Promise<PdfExtractionRes
 
     const warnings: string[] = [];
     if (scanLikePages.length > 0) {
-      warnings.push(`${scanLikePages.length} page(s) appear to be scanned images and may need review.`);
+      warnings.push(
+        `${scanLikePages.length} page(s) appear to be scanned images and may need review.`,
+      );
     }
     if (text.length < LOW_TEXT_WARNING_THRESHOLD) {
-      warnings.push(`Very little selectable text was found (${text.length} characters). Please review the parsed sections carefully.`);
+      warnings.push(
+        `Very little selectable text was found (${text.length} characters). Please review the parsed sections carefully.`,
+      );
     }
 
     const firstPage = await pdf.getPage(1);

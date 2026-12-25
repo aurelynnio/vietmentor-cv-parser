@@ -28,7 +28,13 @@ export function getBackendConfig(
 ): BackendConfig {
   const portValue = env.PORT?.trim() || env.API_PORT;
   const configuredPort = optionalInteger('PORT/API_PORT', portValue, 3001, 1, 65_535);
-  const configuredTimeout = optionalInteger('LLM_TIMEOUT_MS', env.LLM_TIMEOUT_MS, 15_000, 1, Number.MAX_SAFE_INTEGER);
+  const configuredTimeout = optionalInteger(
+    'LLM_TIMEOUT_MS',
+    env.LLM_TIMEOUT_MS,
+    15_000,
+    1,
+    Number.MAX_SAFE_INTEGER,
+  );
 
   return {
     port: configuredPort,
