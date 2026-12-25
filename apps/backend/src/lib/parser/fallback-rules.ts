@@ -14,8 +14,21 @@ interface ReadSectionsResult {
   additionalSections: CVContent['additionalSections'];
 }
 
+/**
+ * Chia văn bản CV thành các block theo tiêu đề section.
+ * @param text - Văn bản CV.
+ * @param visualHeadingHints - Các tiêu đề nhận diện từ bố cục.
+ * @returns Các block, phần đầu và section bổ sung.
+ */
 function readSections(text: string, visualHeadingHints: string[] = []): ReadSectionsResult {
-  const blocks: Blocks = { contact: [], summary: [], experience: [], education: [], skills: [], projects: [] };
+  const blocks: Blocks = {
+    contact: [],
+    summary: [],
+    experience: [],
+    education: [],
+    skills: [],
+    projects: [],
+  };
   const before: string[] = [];
   const additionalSections: CVContent['additionalSections'] = [];
   let current: CoreSectionKey | 'additional' | undefined;
@@ -29,7 +42,11 @@ function readSections(text: string, visualHeadingHints: string[] = []): ReadSect
     if (!line) continue;
 
     let classification = classifyHeading(line, visualHeadingKeys.has(normalizeKey(line)));
-    if (classification?.kind === 'unknown' && nonEmptyIndex < 2 && looksLikePersonName(classification.title)) {
+    if (
+      classification?.kind === 'unknown' &&
+      nonEmptyIndex < 2 &&
+      looksLikePersonName(classification.title)
+    ) {
       classification = null;
     }
     nonEmptyIndex += 1;
@@ -49,7 +66,12 @@ function readSections(text: string, visualHeadingHints: string[] = []): ReadSect
         current = 'additional';
         currentAdditional = { id: createId(), title: classification.title, items: [] };
         additionalSections.push(currentAdditional);
-      } else if (classification.kind === 'skipped' || !current || current === 'summary' || current === 'additional') {
+      } else if (
+        classification.kind === 'skipped' ||
+        !current ||
+        current === 'summary' ||
+        current === 'additional'
+      ) {
         current = 'additional';
         currentAdditional = { id: createId(), title: classification.title, items: [] };
         additionalSections.push(currentAdditional);
@@ -74,9 +96,17 @@ function readSections(text: string, visualHeadingHints: string[] = []): ReadSect
   };
 }
 
+/**
+ * Tạo summary ngắn từ các dòng giới thiệu trước section đầu tiên.
+ * @param before - Các dòng trước section.
+ * @returns Summary suy đoán hoặc chuỗi rỗng.
+ */
 function buildIntroSummary(before: string[]): string {
   if (before.length > 30) return '';
-  const intro = before.slice(1).filter((line) => line.length > 35 && !isContactLine(line) && !/[?]$/.test(line)).slice(0, 3);
+  const intro = before
+    .slice(1)
+    .filter((line) => line.length > 35 && !isContactLine(line) && !/[?]$/.test(line))
+    .slice(0, 3);
   const summary = intro.join(' ').replace(/\s+/g, ' ').trim();
   return summary.length > 650 ? `${summary.slice(0, 647).trim()}...` : summary;
 }
@@ -87,13 +117,27 @@ export interface RulesParseResult {
   hasSummaryHeading: boolean;
 }
 
-export function parseCvWithRules(text: string, visualHeadingHints: string[] = []): RulesParseResult {
-  const { before, blocks, hasSummaryHeading, additionalSections } = readSections(text, visualHeadingHints);
+/**
+ * Parse CV bằng các quy tắc cục bộ khi không dùng LLM.
+ * @param text - Văn bản CV.
+ * @param visualHeadingHints - Gợi ý tiêu đề trực quan.
+ * @returns Nội dung CV, cảnh báo và trạng thái summary.
+ */
+export function parseCvWithRules(
+  text: string,
+  visualHeadingHints: string[] = [],
+): RulesParseResult {
+  const { before, blocks, hasSummaryHeading, additionalSections } = readSections(
+    text,
+    visualHeadingHints,
+  );
   const content = createEmptyContent();
   content.contact = parseContact([...before, ...blocks.contact], text);
   content.summary = blocks.summary.length
     ? blocks.summary.join(' ').replace(/\s+/g, ' ').trim()
-    : hasSummaryHeading ? '' : buildIntroSummary(before);
+    : hasSummaryHeading
+      ? ''
+      : buildIntroSummary(before);
   content.experience = parseExperience(blocks.experience);
   content.education = parseEducation(blocks.education);
   content.skills = parseSkills(blocks.skills);

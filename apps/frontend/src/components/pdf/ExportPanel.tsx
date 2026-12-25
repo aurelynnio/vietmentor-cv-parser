@@ -13,11 +13,7 @@ import {
 import { AlertBanner, EmptyState, Spinner } from '@/components/StateViews';
 import { Button } from '@/components/ui/Fields';
 import { SECTION_LABELS } from '@/lib/constants';
-import {
-  collectValidationIssues,
-  isCvContentEmpty,
-  isSectionEmpty,
-} from '@/lib/cv-validation';
+import { collectValidationIssues, isCvContentEmpty, isSectionEmpty } from '@/lib/cv-validation';
 import { SECTION_KEYS, type CVData, type SectionKey } from '@cv/contracts';
 
 interface ExportPanelProps {
@@ -27,26 +23,20 @@ interface ExportPanelProps {
   onUploadNew: () => void;
 }
 
-export function ExportPanel({
-  data,
-  onEditSection,
-  onBackToEdit,
-  onUploadNew,
-}: ExportPanelProps) {
+export function ExportPanel({ data, onEditSection, onBackToEdit, onUploadNew }: ExportPanelProps) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [lastFilename, setLastFilename] = useState<string | null>(null);
 
   const isEmpty = isCvContentEmpty(data);
   const issues = collectValidationIssues(data);
-  const filledSections = SECTION_KEYS.filter(
-    (section) => !isSectionEmpty(data, section),
-  );
+  const filledSections = SECTION_KEYS.filter((section) => !isSectionEmpty(data, section));
 
   const handleDownload = async () => {
     if (isEmpty || isGenerating) return;
     setIsGenerating(true);
     setExportError(null);
+    setLastFilename(null);
 
     try {
       // Load @react-pdf/renderer strictly on the client when exporting so SSR
@@ -93,8 +83,8 @@ export function ExportPanel({
               Export your edited CV as PDF
             </h2>
             <p className="mt-1.5 text-sm leading-6 text-slate-600">
-              Downloads a clean, single-column A4 PDF matching your exact edits,
-              with embedded Vietnamese-capable Noto Sans fonts.
+              Downloads a clean, single-column A4 PDF matching your exact edits, with embedded
+              Vietnamese-capable Noto Sans fonts.
             </p>
           </div>
           <Button
@@ -144,9 +134,7 @@ export function ExportPanel({
                         ) : (
                           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                         )}
-                        <span className="truncate font-medium">
-                          {SECTION_LABELS[section]}
-                        </span>
+                        <span className="truncate font-medium">{SECTION_LABELS[section]}</span>
                       </span>
                       <span className="shrink-0 text-xs font-semibold">
                         {empty ? 'Omitted' : 'Included'}
@@ -163,8 +151,7 @@ export function ExportPanel({
                 title={`${issues.length} validation warning${issues.length === 1 ? '' : 's'} to review`}
               >
                 <p className="mb-2">
-                  You can still download the PDF as-is, or jump back to fix these
-                  fields first.
+                  You can still download the PDF as-is, or jump back to fix these fields first.
                 </p>
                 <ul className="space-y-2">
                   {issues.map((issue, index) => (
@@ -173,9 +160,7 @@ export function ExportPanel({
                       className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <span className="min-w-0 break-words">
-                        <strong className="font-semibold">
-                          {SECTION_LABELS[issue.section]}:
-                        </strong>{' '}
+                        <strong className="font-semibold">{SECTION_LABELS[issue.section]}:</strong>{' '}
                         {issue.message}
                       </span>
                       <Button
@@ -201,12 +186,12 @@ export function ExportPanel({
               </AlertBanner>
             ) : null}
 
-            {lastFilename && !exportError ? (
+            {lastFilename && !exportError && !isGenerating ? (
               <AlertBanner tone="info" title="PDF downloaded">
                 <p className="break-all">
-                  Saved <strong className="font-semibold">{lastFilename}</strong>{' '}
-                  from your current edits. Open the file to double-check layout
-                  and Vietnamese diacritics before sending.
+                  Saved <strong className="font-semibold">{lastFilename}</strong> from your current
+                  edits. Open the file to double-check layout and Vietnamese diacritics before
+                  sending.
                 </p>
               </AlertBanner>
             ) : null}
@@ -220,8 +205,8 @@ export function ExportPanel({
             Single-column A4 template · Vietnamese safe
           </p>
           <p className="mt-0.5 text-sm text-slate-600">
-            Line breaks in Summary and Education details are preserved exactly.
-            Empty sections are skipped automatically.
+            Line breaks in Summary and Education details are preserved exactly. Empty sections are
+            skipped automatically.
           </p>
         </div>
         <div className="flex shrink-0 flex-col gap-2 sm:flex-row">

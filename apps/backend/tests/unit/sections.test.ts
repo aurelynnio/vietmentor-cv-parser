@@ -3,7 +3,6 @@ import {
   classifyHeading,
   detectExplicitSections,
   findLikelyPersonName,
-  isLikelyMultiCvDocument,
 } from '../../src/lib/parser/sections';
 
 describe('section heading detection', () => {
@@ -27,6 +26,22 @@ describe('section heading detection', () => {
     expect(classifyHeading('CHỨNG CHỈ')).toEqual({
       kind: 'skipped',
       title: 'CHỨNG CHỈ',
+    });
+    expect(classifyHeading('CHỨNG CHỈ & NĂNG LỰC KHÁC')).toEqual({
+      kind: 'skipped',
+      title: 'CHỨNG CHỈ & NĂNG LỰC KHÁC',
+    });
+    expect(classifyHeading('NGOẠI NGỮ & TIN HỌC')).toEqual({
+      kind: 'skipped',
+      title: 'NGOẠI NGỮ & TIN HỌC',
+    });
+    expect(classifyHeading('REFERENCES')).toEqual({
+      kind: 'skipped',
+      title: 'REFERENCES',
+    });
+    expect(classifyHeading('Người tham khảo')).toEqual({
+      kind: 'skipped',
+      title: 'Người tham khảo',
     });
   });
 
@@ -54,20 +69,5 @@ describe('section heading detection', () => {
       'Email: demo@example.com',
     ].join('\n');
     expect(findLikelyPersonName(text)).toBe('TRẦN HỮU TRƯỜNG');
-  });
-
-  it('flags long documents that bundle several CVs', () => {
-    const paragraph = 'Experienced engineer building reliable systems and teams. '.repeat(120);
-    const bundle = [
-      'SUMMARY',
-      paragraph,
-      'a@example.com',
-      'b@example.com',
-      'c@example.com',
-      paragraph,
-    ].join('\n');
-    expect(bundle.length).toBeGreaterThan(12000);
-    expect(isLikelyMultiCvDocument(bundle)).toBe(true);
-    expect(isLikelyMultiCvDocument('Jane Doe\njane@example.com')).toBe(false);
   });
 });

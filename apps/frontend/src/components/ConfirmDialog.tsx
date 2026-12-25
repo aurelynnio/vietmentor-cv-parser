@@ -39,9 +39,8 @@ export function ConfirmDialog({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/50" />
         <Dialog.Content
           onOpenAutoFocus={() => {
-            returnFocusRef.current = document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : null;
+            returnFocusRef.current =
+              document.activeElement instanceof HTMLElement ? document.activeElement : null;
           }}
           onCloseAutoFocus={(event) => {
             const target = returnFocusRef.current;
@@ -72,11 +71,7 @@ export function ConfirmDialog({
           </div>
 
           <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              variant="secondary"
-              onClick={onCancel}
-              className="w-full sm:w-auto"
-            >
+            <Button variant="secondary" onClick={onCancel} className="w-full sm:w-auto">
               {cancelLabel}
             </Button>
             <Button

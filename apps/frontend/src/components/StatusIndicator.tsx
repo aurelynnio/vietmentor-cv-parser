@@ -55,9 +55,7 @@ export function StatusIndicator({
         </span>
       ) : null}
 
-      {status === 'idle' ? (
-        <span className="text-xs text-slate-600">Auto-save on</span>
-      ) : null}
+      {status === 'idle' ? <span className="text-xs text-slate-600">Auto-save on</span> : null}
     </div>
   );
 }

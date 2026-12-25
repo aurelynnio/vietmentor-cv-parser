@@ -21,14 +21,10 @@ export const viewport: Viewport = {
   themeColor: '#f3f6f7',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={fontSans.variable}>
-      <body className="min-h-screen bg-canvas text-slate-900 antialiased">
-        {children}
-      </body>
+      <body className="min-h-screen bg-canvas text-slate-900 antialiased">{children}</body>
     </html>
   );
 }

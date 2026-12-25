@@ -172,7 +172,6 @@ Date checks accept common year, month/year, English month, and Vietnamese month 
 .
 ├── AGENTS.md
 ├── .github/workflows/ci.yml
-├── public-cv-benchmark/                # Local-only corpus; ignored pending rights/anonymization review
 ├── packages/contracts/                 # Shared Zod schemas and validation
 ├── apps/
 │   ├── backend/                        # Express API workspace
@@ -211,7 +210,7 @@ The frontend calls the standalone Express service directly with one multipart `f
 
 - Success (`200`): `{ data: CvDocument, meta: { rawTextLength } }`.
 - Errors: `{ error: { code, message } }`, using the shared Zod envelope.
-- Missing/invalid files, corrupt/encrypted/scanned PDFs, page/text limits, multi-CV documents, rate limits, and internal failures have explicit status/code mappings. Multer size errors return `413 FILE_TOO_LARGE`.
+- Missing/invalid files, corrupt/encrypted/scanned PDFs, page/text limits, rate limits, and internal failures have explicit status/code mappings. Multer size errors return `413 FILE_TOO_LARGE`.
 - `GET /health` is a lightweight `200` probe. CORS uses exact origins from comma-separated `FRONTEND_URLS`; requests without `Origin` remain available to health probes and local tooling.
 - The frontend uses `NEXT_PUBLIC_API_URL`, performs a background `/health` warm-up no more than once every ten minutes per tab, and sends a single parse request with a 120-second timeout. A failed warm-up does not block upload.
 
@@ -228,8 +227,8 @@ Backend configuration is in `apps/backend/.env.example`: `GROQ_API_KEY` (empty f
 ### B6.2 Single-model Groq parser (`apps/backend/src/lib/parser/llm-parser.ts`)
 - Run only when backend `GROQ_API_KEY` is non-empty. Use one configurable `GROQ_MODEL`, strict JSON Schema, low reasoning effort, bounded output, and an explicit timeout.
 - Treat CV text as untrusted content. Preserve wording and language; do not invent IDs or absent facts.
-- Separate transport/provider, syntax, schema, and semantic failures. Safely salvage fenced or surrounded JSON, then validate with shared Zod. Retry provider `429`/`5xx` separately with bounded backoff and `Retry-After` handling. Retry a schema-invalid result once with field-path issues; do not spend a repair call on irrecoverable syntax or semantic warnings.
-- If configuration or parsing fails, merge or fall back to deterministic rules and return a safe warning. Logs contain only a safe failure code, never a key, prompt, provider body, or raw CV.
+- Separate transport/provider, syntax, schema, and semantic failures. Safely salvage fenced or surrounded JSON, then validate with shared Zod. Send one provider request with an explicit timeout; do not retry or send repair requests.
+- If configuration or parsing fails, fall back to deterministic rules and return a safe warning. Error messages never include the key, prompt, provider body, or raw CV.
 
 ### B6.3 Deterministic parser and fallback (`apps/backend/src/lib/parser`)
 - The parser uses small modules for bilingual heading detection, contact extraction, experience/education/project entries, and skill groups. Unknown or non-core headings are preserved in `additionalSections`.
@@ -277,7 +276,7 @@ Compact layout on `360px` (e.g., 2×2 grid or stacked step badges) with `aria-cu
 1. **Upload (`UploadPanel.tsx` using `react-dropzone`):**
    - Configure `multiple: false`, `accept: { 'application/pdf': ['.pdf'] }`, `maxSize: MAX_FILE_SIZE` (verify case-insensitive `.PDF` and mobile MIME quirks carefully; let server magic-bytes check be final authority).
    - Map `fileRejections` to styled inline error cards (`too-many-files`, `file-invalid-type`, `file-too-large`).
-   - Show selected file name (wrapped safely on `360px`), formatted size, and honest stage-based progress (local validation → backend connection/warm-up → upload and analysis). Disable duplicate upload while parsing.
+   - Show selected file name (wrapped safely on `360px`), formatted size, and honest stage-based progress (local validation → upload and analysis; the backend warm-up runs in the background and is not shown as a step). Disable duplicate upload while parsing.
    - Warm up `GET /health` in the background on first load, and no more than once per ten minutes per browser tab. A failed warm-up must not block upload. Give one parse request up to 120 seconds; do not automatically retry it because that could call Groq twice.
    - Check `content-type` before parsing a response so non-JSON host errors (`413`, `502`, `504`) always render a clean styled error state.
 2. **Review (`ReviewPanel.tsx`):**

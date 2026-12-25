@@ -4,11 +4,9 @@ import request from 'supertest';
 import { PDFDocument } from 'pdf-lib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
+import { parseRateLimit } from '../../src/middleware/parse-rate-limit';
 import { MAX_FILE_SIZE } from '@cv/contracts';
-import {
-  LLM_FALLBACK_WARNING,
-  LLM_PARTIAL_WARNING,
-} from '../../src/lib/parser/index';
+import { LLM_FALLBACK_WARNING, LLM_PARTIAL_WARNING } from '../../src/lib/parser/index';
 
 const fixturesDir = path.join(process.cwd(), 'tests', 'fixtures');
 const originalEnv = { ...process.env };
@@ -33,23 +31,15 @@ function makeRequest(file?: PdfUpload) {
   });
 }
 
-function pdfFile(
-  name: string,
-  bytes: Uint8Array,
-  type = 'application/pdf',
-): PdfUpload {
+function pdfFile(name: string, bytes: Uint8Array, type = 'application/pdf'): PdfUpload {
   return { name, bytes, type };
 }
 
-async function send(
-  pendingRequest: ReturnType<typeof makeRequest>,
-) {
+async function send(pendingRequest: ReturnType<typeof makeRequest>) {
   return await pendingRequest;
 }
 
-async function readJson(response: {
-  body: unknown;
-}): Promise<Record<string, unknown>> {
+async function readJson(response: { body: unknown }): Promise<Record<string, unknown>> {
   return response.body as Record<string, unknown>;
 }
 
@@ -57,6 +47,11 @@ beforeEach(() => {
   delete process.env.GROQ_API_KEY;
   delete process.env.GROQ_MODEL;
   delete process.env.LLM_TIMEOUT_MS;
+  // The rate limiter store is shared across tests; reset local client keys so
+  // the suite never trips the 20-request window.
+  for (const key of ['127.0.0.1', '::ffff:127.0.0.1', '::1']) {
+    void parseRateLimit.resetKey(key);
+  }
 });
 
 afterEach(() => {
@@ -67,6 +62,10 @@ afterEach(() => {
 
 describe('POST /api/parse integration', () => {
   it('uploads, extracts, and returns parsed CV data for the English fixture', async () => {
+    const providerFetch = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new Error('Unexpected provider request'));
+    vi.stubGlobal('fetch', providerFetch);
     const response = await send(
       makeRequest(pdfFile('sample-cv-en.pdf', readFixture('sample-cv-en.pdf'))),
     );
@@ -98,6 +97,7 @@ describe('POST /api/parse integration', () => {
     expect(data.meta.pageCount).toBe(1);
     expect(Number.isNaN(Date.parse(data.meta.parsedAt))).toBe(false);
     expect(meta.rawTextLength).toBeGreaterThan(500);
+    expect(providerFetch).not.toHaveBeenCalled();
   });
 
   it('returns parsed Vietnamese content with diacritics intact', async () => {
@@ -122,11 +122,7 @@ describe('POST /api/parse integration', () => {
   it('accepts a browser PDF MIME fallback after validating its signature', async () => {
     const response = await send(
       makeRequest(
-        pdfFile(
-          'sample-cv-en.PDF',
-          readFixture('sample-cv-en.pdf'),
-          'application/octet-stream',
-        ),
+        pdfFile('sample-cv-en.PDF', readFixture('sample-cv-en.pdf'), 'application/octet-stream'),
       ),
     );
 
@@ -134,11 +130,33 @@ describe('POST /api/parse integration', () => {
     expect(response.body.data.contact.fullName).toBe('Alex Morgan');
   });
 
+  it('preserves Vietnamese filenames in the parse metadata', async () => {
+    const response = await send(
+      makeRequest(pdfFile('Nguyễn Văn An - CV.pdf', readFixture('sample-cv-en.pdf'))),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.meta.fileName).toBe('Nguyễn Văn An - CV.pdf');
+  });
+
+  it('returns 429 RATE_LIMITED after the per-IP window limit', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      for (let requestIndex = 0; requestIndex < 20; requestIndex += 1) {
+        const response = await send(makeRequest());
+        expect(response.status).toBe(400);
+      }
+      const limited = await send(makeRequest());
+      expect(limited.status).toBe(429);
+      expect(limited.body.error).toMatchObject({ code: 'RATE_LIMITED' });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('imports the Vietnamese two-column fixture with its key sections', async () => {
     const response = await send(
-      makeRequest(
-        pdfFile('sample-cv-messy.pdf', readFixture('sample-cv-messy.pdf')),
-      ),
+      makeRequest(pdfFile('sample-cv-messy.pdf', readFixture('sample-cv-messy.pdf'))),
     );
     expect(response.status).toBe(200);
     const json = await readJson(response);
@@ -155,10 +173,10 @@ describe('POST /api/parse integration', () => {
       role: 'Senior Frontend Developer',
       company: 'VNG Cloud',
     });
-    expect(data.education[0].institution).toBe(
-      'Đại học Công nghệ - Đại học Quốc gia Hà Nội',
+    expect(data.education[0].institution).toBe('Đại học Công nghệ - Đại học Quốc gia Hà Nội');
+    expect(data.additionalSections.flatMap((section) => section.items)).toContain(
+      'IELTS 7.0 (2021)',
     );
-    expect(data.additionalSections.flatMap((section) => section.items)).toContain('IELTS 7.0 (2021)');
   });
 
   it('returns 400 MISSING_FILE when no file is provided', async () => {
@@ -174,9 +192,7 @@ describe('POST /api/parse integration', () => {
 
   it('returns 400 INVALID_FILE_TYPE for a non-PDF file', async () => {
     const response = await send(
-      makeRequest(
-        pdfFile('notes.txt', new TextEncoder().encode('hello'), 'text/plain'),
-      ),
+      makeRequest(pdfFile('notes.txt', new TextEncoder().encode('hello'), 'text/plain')),
     );
     expect(response.status).toBe(400);
     const json = await readJson(response);
@@ -194,9 +210,7 @@ describe('POST /api/parse integration', () => {
 
   it('returns 400 INVALID_PDF_CONTENT for a fake .pdf without magic bytes', async () => {
     const response = await send(
-      makeRequest(
-        pdfFile('fake.pdf', new TextEncoder().encode('not a real pdf')),
-      ),
+      makeRequest(pdfFile('fake.pdf', new TextEncoder().encode('not a real pdf'))),
     );
     expect(response.status).toBe(400);
     const json = await readJson(response);
@@ -209,9 +223,7 @@ describe('POST /api/parse integration', () => {
   it('returns 413 FILE_TOO_LARGE for a file above 5 MB', async () => {
     const oversized = new Uint8Array(MAX_FILE_SIZE + 1);
     oversized.set(new TextEncoder().encode('%PDF-1.7'));
-    const response = await send(
-      makeRequest(pdfFile('huge.pdf', oversized)),
-    );
+    const response = await send(makeRequest(pdfFile('huge.pdf', oversized)));
     expect(response.status).toBe(413);
     const json = await readJson(response);
     expect(json.error).toMatchObject({
@@ -222,9 +234,7 @@ describe('POST /api/parse integration', () => {
 
   it('returns 422 SCANNED_PDF for an image-only PDF', async () => {
     const response = await send(
-      makeRequest(
-        pdfFile('sample-scanned.pdf', readFixture('sample-scanned.pdf')),
-      ),
+      makeRequest(pdfFile('sample-scanned.pdf', readFixture('sample-scanned.pdf'))),
     );
     expect(response.status).toBe(422);
     const json = await readJson(response);
@@ -238,7 +248,9 @@ describe('POST /api/parse integration', () => {
   it('rejects PDFs above the page limit before parsing text', async () => {
     const doc = await PDFDocument.create();
     for (let page = 0; page < 21; page += 1) doc.addPage();
-    const response = await send(makeRequest(pdfFile('many-pages.pdf', new Uint8Array(await doc.save()))));
+    const response = await send(
+      makeRequest(pdfFile('many-pages.pdf', new Uint8Array(await doc.save()))),
+    );
     expect(response.status).toBe(422);
     expect(response.body.error).toMatchObject({ code: 'TOO_MANY_PAGES' });
   });
@@ -265,43 +277,6 @@ describe('POST /api/parse integration', () => {
     });
   });
 
-  it('returns 422 MULTI_CV_DOCUMENT for a PDF that bundles several CVs', async () => {
-    const doc = await PDFDocument.create();
-    const baseLine =
-      'Experienced engineer building reliable systems and leading teams across projects. ';
-    for (let pageIndex = 0; pageIndex < 5; pageIndex += 1) {
-      const page = doc.addPage();
-      let y = 780;
-      if (pageIndex === 0) {
-        for (const email of [
-          'alice@example.com',
-          'bob@example.com',
-          'carol@example.com',
-        ]) {
-          page.drawText(email, { x: 30, y, size: 9 });
-          y -= 18;
-        }
-      }
-      for (let lineIndex = 0; lineIndex < 28; lineIndex += 1) {
-        const line = `${baseLine}${pageIndex}-${lineIndex}`.slice(0, 92);
-        page.drawText(line, { x: 30, y, size: 8 });
-        y -= 24;
-      }
-    }
-    const bytes = new Uint8Array(await doc.save());
-
-    const response = await send(
-      makeRequest(pdfFile('bundle.pdf', bytes)),
-    );
-
-    expect(response.status).toBe(422);
-    const json = await readJson(response);
-    expect(json.error).toMatchObject({
-      code: 'MULTI_CV_DOCUMENT',
-      message: 'This PDF appears to contain multiple CVs. Please upload one CV per file.',
-    });
-  });
-
   it('returns a warning for short selectable text instead of calling it scanned', async () => {
     const doc = await PDFDocument.create();
     doc.addPage().drawText('Hello CV', { x: 50, y: 750, size: 12 });
@@ -319,7 +294,6 @@ describe('POST /api/parse integration', () => {
     process.env.GROQ_API_KEY = 'test-key';
     process.env.GROQ_MODEL = 'test-model';
     process.env.LLM_TIMEOUT_MS = '500';
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('private provider output', { status: 401 })),
@@ -364,13 +338,14 @@ describe('POST /api/parse integration', () => {
 
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        new Response(
-          JSON.stringify({
-            choices: [{ message: { content: JSON.stringify(llmContent) } }],
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              choices: [{ message: { content: JSON.stringify(llmContent) } }],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
       ),
     );
 

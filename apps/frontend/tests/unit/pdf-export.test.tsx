@@ -4,7 +4,7 @@ import { renderToBuffer } from '@react-pdf/renderer';
 import { extractText } from 'unpdf';
 import { describe, expect, it } from 'vitest';
 import { buildPdfFilename, CvPdfDocument } from '@/components/pdf/CvPdfDocument';
-import { createEmptyContent, type CVData } from '@cv/contracts';
+import { createEmptyContent, createEmptyEducation, type CVData } from '@cv/contracts';
 
 const fontsDir = path.join(process.cwd(), 'public', 'fonts');
 const fontSources = {
@@ -77,7 +77,9 @@ function makeSampleCv(): CVData {
         highlights: ['Xuất PDF một cột hỗ trợ đầy đủ dấu tiếng Việt.'],
       },
     ],
-    additionalSections: [{ id: 'add-1', title: 'Chứng chỉ', items: ['AWS Certified Cloud Practitioner'] }],
+    additionalSections: [
+      { id: 'add-1', title: 'Chứng chỉ', items: ['AWS Certified Cloud Practitioner'] },
+    ],
     meta: {
       fileName: 'sample-cv-vi.pdf',
       fileSize: 12345,
@@ -128,6 +130,19 @@ describe('CV PDF export', () => {
     expect(fs.existsSync(fontSources.bold)).toBe(true);
   });
 
+  it('exports education locations, including location-only entries', async () => {
+    const data = makeSampleCv();
+    data.education = [
+      { ...data.education[0], location: 'Da Nang Campus' },
+      { ...createEmptyEducation(), location: 'Hue Campus' },
+    ];
+    const buffer = await renderToBuffer(<CvPdfDocument data={data} fontSources={fontSources} />);
+    const extracted = await extractText(new Uint8Array(buffer), { mergePages: true });
+
+    expect(extracted.text).toContain('Da Nang Campus');
+    expect(extracted.text).toContain('Hue Campus');
+  });
+
   it('omits completely empty sections from the exported PDF', async () => {
     const minimal: CVData = {
       ...createEmptyContent(),
@@ -156,9 +171,7 @@ describe('CV PDF export', () => {
       },
     };
 
-    const buffer = await renderToBuffer(
-      <CvPdfDocument data={minimal} fontSources={fontSources} />,
-    );
+    const buffer = await renderToBuffer(<CvPdfDocument data={minimal} fontSources={fontSources} />);
     const extracted = await extractText(new Uint8Array(buffer), { mergePages: true });
     expect(extracted.text).toContain('Trần An');
     expect(extracted.text).toContain('an@example.com');

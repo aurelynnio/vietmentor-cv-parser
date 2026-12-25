@@ -18,25 +18,28 @@ function sendError(
   response.status(status).json(payload);
 }
 
-export const parseController: RequestHandler = async (
-  request,
-  response,
-  next,
-) => {
+export const parseController: RequestHandler = async (request, response, next) => {
   const file = request.file;
   if (!file) {
     sendError(response, 'MISSING_FILE', FILE_ERROR_MESSAGES.MISSING_FILE, 400);
     return;
   }
 
+  const abortController = new AbortController();
+  request.once('aborted', () => abortController.abort());
+  response.once('close', () => {
+    if (!response.writableEnded) abortController.abort();
+  });
+
   try {
-    const result = await parseUploadedPdf(file);
+    const result = await parseUploadedPdf(file, abortController.signal);
     const payload: ParseSuccessEnvelope = {
       data: result.data,
       meta: { rawTextLength: result.rawTextLength },
     };
     response.json(payload);
   } catch (error) {
+    if (abortController.signal.aborted) return;
     if (error instanceof ApiError) {
       sendError(response, error.code, error.message, error.status);
       return;

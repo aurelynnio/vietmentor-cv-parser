@@ -31,8 +31,11 @@ export function getBackendApiBaseUrl(): string | null {
 function wasWarmedRecently(now: number): boolean {
   try {
     const lastWarmup = Number(window.sessionStorage.getItem(LAST_WARMUP_KEY));
-    return Number.isFinite(lastWarmup) && now >= lastWarmup &&
-      now - lastWarmup < BACKEND_WARMUP_INTERVAL_MS;
+    return (
+      Number.isFinite(lastWarmup) &&
+      now >= lastWarmup &&
+      now - lastWarmup < BACKEND_WARMUP_INTERVAL_MS
+    );
   } catch {
     return false;
   }

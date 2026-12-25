@@ -14,12 +14,7 @@ export const SECTION_KEYS = [
 
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
-export const PARSER_METHODS = [
-  'groq',
-  'groq+rules',
-  'rules',
-  'rules-fallback',
-] as const;
+export const PARSER_METHODS = ['groq', 'groq+rules', 'rules', 'rules-fallback'] as const;
 
 export type ParserUsed = (typeof PARSER_METHODS)[number];
 
@@ -40,15 +35,23 @@ export const ParsedCvSchema = z
         phone: nullableText,
         location: nullableText,
         links: z.array(
-          z.object({
-            label: nullableText.describe('The visible link label, such as LinkedIn or Portfolio.'),
-            url: nullableText.describe('The URL or domain that appears in the CV.'),
-          }).strict(),
+          z
+            .object({
+              label: nullableText.describe(
+                'The visible link label, such as LinkedIn or Portfolio.',
+              ),
+              url: nullableText.describe('The URL or domain that appears in the CV.'),
+            })
+            .strict(),
         ),
-        otherDetails: textList.describe('Short additional contact details such as Zalo or date of birth.'),
+        otherDetails: textList.describe(
+          'Short additional contact details such as Zalo or date of birth.',
+        ),
       })
       .strict(),
-    summary: nullableText.describe('Summary or profile text copied from the CV, without rewriting.'),
+    summary: nullableText.describe(
+      'Summary or profile text copied from the CV, without rewriting.',
+    ),
     experience: z.array(
       z
         .object({
@@ -58,7 +61,9 @@ export const ParsedCvSchema = z
           startDate: nullableText,
           endDate: nullableText.describe('Null when the CV does not state an end date.'),
           isCurrent: z.boolean().nullable(),
-          highlights: textList.describe('Original achievement and responsibility bullets; do not paraphrase.'),
+          highlights: textList.describe(
+            'Original achievement and responsibility bullets; do not paraphrase.',
+          ),
         })
         .strict(),
     ),
@@ -348,11 +353,7 @@ export const ALLOWED_PDF_MIME_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 export type FileValidationCode =
-  | 'MISSING_FILE'
-  | 'EMPTY_FILE'
-  | 'INVALID_FILE_TYPE'
-  | 'FILE_TOO_LARGE'
-  | 'INVALID_PDF_CONTENT';
+  'MISSING_FILE' | 'EMPTY_FILE' | 'INVALID_FILE_TYPE' | 'FILE_TOO_LARGE' | 'INVALID_PDF_CONTENT';
 
 export interface FileValidationError {
   ok: false;
@@ -374,16 +375,17 @@ export const FILE_ERROR_MESSAGES = {
 export const PDF_ERROR_MESSAGES = {
   CORRUPT_PDF: 'Could not read this PDF. It may be corrupted.',
   ENCRYPTED_PDF: 'This PDF is password-protected. Remove the password and upload it again.',
-  SCANNED_PDF: 'No selectable text was found. This looks like a scanned or image-only PDF. Please upload a text-based PDF.',
+  SCANNED_PDF:
+    'No selectable text was found. This looks like a scanned or image-only PDF. Please upload a text-based PDF.',
   TOO_MANY_PAGES: `This PDF has too many pages. Upload a CV with ${MAX_PDF_PAGES} pages or fewer.`,
-  TEXT_TOO_LONG: 'This PDF contains too much text to parse safely. Upload a shorter CV or remove unrelated pages.',
+  TEXT_TOO_LONG:
+    'This PDF contains too much text to parse safely. Upload a shorter CV or remove unrelated pages.',
 } as const;
 
 export const API_ERROR_MESSAGES = {
   INVALID_UPLOAD: 'The upload could not be processed. Please check the file and try again.',
   ORIGIN_NOT_ALLOWED: 'This website is not allowed to access the CV API.',
   RATE_LIMITED: 'Too many uploads. Please wait a little while before trying again.',
-  MULTI_CV_DOCUMENT: 'This PDF appears to contain multiple CVs. Please upload one CV per file.',
   INTERNAL_ERROR: 'Something went wrong while parsing this PDF. Please try again.',
 } as const;
 

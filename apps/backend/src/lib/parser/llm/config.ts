@@ -1,3 +1,5 @@
+import { getBackendConfig } from '../../../config';
+
 export interface LlmConfig {
   apiKey: string;
   baseUrl: string;
@@ -7,18 +9,17 @@ export interface LlmConfig {
 
 const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
 const DEFAULT_MODEL = 'openai/gpt-oss-120b';
-const DEFAULT_TIMEOUT_MS = 15_000;
-
+/**
+ * Đọc cấu hình Groq từ biến môi trường backend.
+ * @param env - Bản đồ biến môi trường.
+ * @returns Cấu hình LLM hoặc null khi thiếu API key.
+ */
 export function getLlmConfig(
   env: Record<string, string | undefined> = process.env,
 ): LlmConfig | null {
+  const { llmTimeoutMs: timeoutMs } = getBackendConfig(env);
   const apiKey = env.GROQ_API_KEY?.trim();
   if (!apiKey) return null;
-
-  const parsedTimeout = Number(env.LLM_TIMEOUT_MS);
-  const timeoutMs = Number.isSafeInteger(parsedTimeout) && parsedTimeout > 0
-    ? Math.min(parsedTimeout, 60_000)
-    : DEFAULT_TIMEOUT_MS;
 
   return {
     apiKey,

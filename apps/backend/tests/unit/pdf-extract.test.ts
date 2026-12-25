@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { MAX_PDF_PAGES } from '@cv/contracts';
+import * as unpdf from 'unpdf';
 import { extractPdfText } from '../../src/lib/pdf-extract';
+
+vi.mock('unpdf', { spy: true });
 
 const fixturesDir = path.join(process.cwd(), 'tests', 'fixtures');
 const readFixture = (name: string) => new Uint8Array(fs.readFileSync(path.join(fixturesDir, name)));
@@ -24,8 +28,9 @@ describe('PDF text extraction', () => {
   });
 
   it('identifies a valid image-only PDF as scanned', async () => {
-    await expect(extractPdfText(readFixture('sample-scanned.pdf')))
-      .rejects.toMatchObject({ code: 'SCANNED_PDF' });
+    await expect(extractPdfText(readFixture('sample-scanned.pdf'))).rejects.toMatchObject({
+      code: 'SCANNED_PDF',
+    });
   });
 
   it('identifies a corrupt PDF separately', async () => {
@@ -34,8 +39,29 @@ describe('PDF text extraction', () => {
   });
 
   it('identifies a password-protected PDF separately', async () => {
-    await expect(extractPdfText(readFixture('sample-encrypted.pdf')))
-      .rejects.toMatchObject({ code: 'ENCRYPTED_PDF' });
+    await expect(extractPdfText(readFixture('sample-encrypted.pdf'))).rejects.toMatchObject({
+      code: 'ENCRYPTED_PDF',
+    });
+  });
+
+  it('accepts the page limit and rejects oversized PDFs before inspection', async () => {
+    const inspect = vi.mocked(unpdf.inspectPages);
+    inspect.mockClear();
+    const doc = await PDFDocument.create();
+    for (let page = 0; page < MAX_PDF_PAGES; page += 1) {
+      doc.addPage().drawText(`CV page ${page + 1}`);
+    }
+
+    await expect(extractPdfText(new Uint8Array(await doc.save()))).resolves.toMatchObject({
+      totalPages: MAX_PDF_PAGES,
+    });
+    expect(inspect).toHaveBeenCalledTimes(1);
+
+    doc.addPage();
+    await expect(extractPdfText(new Uint8Array(await doc.save()))).rejects.toMatchObject({
+      code: 'TOO_MANY_PAGES',
+    });
+    expect(inspect).toHaveBeenCalledTimes(1);
   });
 
   it('keeps short selectable text and adds a review warning', async () => {

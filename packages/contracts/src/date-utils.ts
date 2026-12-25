@@ -14,20 +14,36 @@ export interface DateRangeMatch {
 
 const MIN_YEAR = 1950;
 const MAX_YEAR = 2100;
-const PRESENT_MARKERS = new Set([
-  'present', 'current', 'now', 'hiện tại', 'đến nay', 'nay',
-]);
+const PRESENT_MARKERS = new Set(['present', 'current', 'now', 'hiện tại', 'đến nay', 'nay']);
 const EN_MONTHS: Record<string, number> = {
-  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
-  apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
-  aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10,
-  october: 10, nov: 11, november: 11, dec: 12, december: 12,
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
 };
 
-export const DATE_FORMAT_HINT =
-  'Use formats like 03/2023, 2023-03, Jan 2023, or 2023';
-export const END_BEFORE_START_MESSAGE =
-  'End date cannot be earlier than start date.';
+export const DATE_FORMAT_HINT = 'Use formats like 03/2023, 2023-03, Jan 2023, or 2023';
+export const END_BEFORE_START_MESSAGE = 'End date cannot be earlier than start date.';
 
 function cleanDateInput(value: string): string {
   return value.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -39,7 +55,9 @@ function isValidYear(year: number): boolean {
 
 export function isPresentMarker(value: string): boolean {
   return PRESENT_MARKERS.has(
-    cleanDateInput(value).replace(/[.!]+$/g, '').trim(),
+    cleanDateInput(value)
+      .replace(/[.!]+$/g, '')
+      .trim(),
   );
 }
 
@@ -75,9 +93,7 @@ export function parseDate(value: string): ParsedDate | null {
   if (englishMonth) {
     const month = EN_MONTHS[englishMonth[1]];
     const year = Number(englishMonth[2]);
-    return month && isValidYear(year)
-      ? { year, month, precision: 'month' }
-      : null;
+    return month && isValidYear(year) ? { year, month, precision: 'month' } : null;
   }
 
   const vietnameseMonth = /^(?:tháng|thg)\s*(\d{1,2})\s*[,/.-\s]\s*(\d{4})$/.exec(input);
@@ -116,14 +132,14 @@ export function isDateRangeValid(
 ): string | null {
   const start = startDate.trim();
   const end = endDate.trim();
-  if (!start || !end || isCurrent || isPresentMarker(end)) return null;
-
-  const parsedStart = parseDate(start);
-  const parsedEnd = parseDate(end);
+  const parsedStart = start ? parseDate(start) : null;
+  if (start && !parsedStart) return DATE_FORMAT_HINT;
+  const endIsPresent = isPresentMarker(end);
+  const parsedEnd = end && !endIsPresent ? parseDate(end) : null;
+  if (end && !endIsPresent && !parsedEnd) return DATE_FORMAT_HINT;
+  if (!start || !end || isCurrent || endIsPresent) return null;
   if (!parsedStart || !parsedEnd) return DATE_FORMAT_HINT;
-  return endComparable(parsedEnd) < startComparable(parsedStart)
-    ? END_BEFORE_START_MESSAGE
-    : null;
+  return endComparable(parsedEnd) < startComparable(parsedStart) ? END_BEFORE_START_MESSAGE : null;
 }
 
 const MONTH_EN_PATTERN =

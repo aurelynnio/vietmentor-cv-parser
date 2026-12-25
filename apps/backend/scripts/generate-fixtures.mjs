@@ -176,9 +176,15 @@ function buildEnglishCv(doc, fonts) {
     font: 'bold',
     lineHeight: 14,
   });
-  w.bullet('Led the migration of a monolithic billing service to modular TypeScript services, reducing p95 latency by 38%.');
-  w.bullet('Designed an event-driven notification pipeline that processes 4 million jobs per month with 99.95% delivery success.');
-  w.bullet('Mentored four engineers and introduced RFC reviews that cut production regressions by 25%.');
+  w.bullet(
+    'Led the migration of a monolithic billing service to modular TypeScript services, reducing p95 latency by 38%.',
+  );
+  w.bullet(
+    'Designed an event-driven notification pipeline that processes 4 million jobs per month with 99.95% delivery success.',
+  );
+  w.bullet(
+    'Mentored four engineers and introduced RFC reviews that cut production regressions by 25%.',
+  );
   w.line('', { lineHeight: 4 });
 
   w.line('Software Engineer | Brightline Systems | Austin, TX | Jun 2020 - Dec 2022', {
@@ -186,16 +192,23 @@ function buildEnglishCv(doc, fonts) {
     font: 'bold',
     lineHeight: 14,
   });
-  w.bullet('Built customer-facing dashboards in React and TypeScript, improving weekly active usage by 22%.');
-  w.bullet('Automated deployment checks with GitHub Actions and reduced release rollback time from 40 to 8 minutes.');
+  w.bullet(
+    'Built customer-facing dashboards in React and TypeScript, improving weekly active usage by 22%.',
+  );
+  w.bullet(
+    'Automated deployment checks with GitHub Actions and reduced release rollback time from 40 to 8 minutes.',
+  );
   w.line('', { lineHeight: 4 });
 
   w.sectionTitle('Education');
-  w.line('University of California, Berkeley | B.Sc. in Computer Science | 2016 - 2020 | GPA: 3.8/4.0', {
-    size: 10,
-    font: 'bold',
-    lineHeight: 14,
-  });
+  w.line(
+    'University of California, Berkeley | B.Sc. in Computer Science | 2016 - 2020 | GPA: 3.8/4.0',
+    {
+      size: 10,
+      font: 'bold',
+      lineHeight: 14,
+    },
+  );
   w.line('Coursework: Distributed Systems, Databases, Algorithms, Human-Computer Interaction', {
     size: 9.5,
     color: COLOR_MUTED,
@@ -204,8 +217,14 @@ function buildEnglishCv(doc, fonts) {
 
   w.sectionTitle('Skills');
   w.line('Languages: TypeScript, Python, Go, SQL', { size: 9.5, lineHeight: 13.5 });
-  w.line('Backend: Node.js, PostgreSQL, Redis, REST APIs, GraphQL', { size: 9.5, lineHeight: 13.5 });
-  w.line('Tools: Docker, Kubernetes, AWS, GitHub Actions, Terraform', { size: 9.5, lineHeight: 13.5 });
+  w.line('Backend: Node.js, PostgreSQL, Redis, REST APIs, GraphQL', {
+    size: 9.5,
+    lineHeight: 13.5,
+  });
+  w.line('Tools: Docker, Kubernetes, AWS, GitHub Actions, Terraform', {
+    size: 9.5,
+    lineHeight: 13.5,
+  });
 
   w.sectionTitle('Projects');
   w.line('CV Insight | Full-stack Developer | github.com/alexmorgan/cv-insight | 2024 - Present', {
@@ -218,8 +237,12 @@ function buildEnglishCv(doc, fonts) {
     color: COLOR_MUTED,
     lineHeight: 13.5,
   });
-  w.bullet('Open-source CV parser that extracts six structured sections from PDF resumes and exports clean single-column PDFs.');
-  w.bullet('Added offline unit and integration tests with Vitest and deployed the app on a free hosting tier.');
+  w.bullet(
+    'Open-source CV parser that extracts six structured sections from PDF resumes and exports clean single-column PDFs.',
+  );
+  w.bullet(
+    'Added offline unit and integration tests with Vitest and deployed the app on a free hosting tier.',
+  );
 }
 
 function buildVietnameseCv(doc, fonts) {
@@ -239,31 +262,48 @@ function buildVietnameseCv(doc, fonts) {
   );
 
   w.sectionTitle('Kinh nghiệm làm việc');
-  w.line('Kỹ sư phần mềm cấp cao | Công ty TNHH Đông Dương | TP. Hồ Chí Minh | Tháng 3/2022 - Hiện tại', {
-    size: 10,
-    font: 'bold',
-    lineHeight: 14,
-  });
+  w.line(
+    'Kỹ sư phần mềm cấp cao | Công ty TNHH Đông Dương | TP. Hồ Chí Minh | Tháng 3/2022 - Hiện tại',
+    {
+      size: 10,
+      font: 'bold',
+      lineHeight: 14,
+    },
+  );
   w.bullet('Thiết kế và triển khai nền tảng học trực tuyến phục vụ hơn 50.000 học viên mỗi tháng.');
-  w.bullet('Tối ưu thời gian tải trang 45% bằng cách tách nhỏ gói JavaScript và bộ nhớ đệm thông minh.');
-  w.bullet('Hướng dẫn 3 lập trình viên mới, xây dựng quy trình kiểm thử tự động cho toàn bộ luồng thanh toán.');
+  w.bullet(
+    'Tối ưu thời gian tải trang 45% bằng cách tách nhỏ gói JavaScript và bộ nhớ đệm thông minh.',
+  );
+  w.bullet(
+    'Hướng dẫn 3 lập trình viên mới, xây dựng quy trình kiểm thử tự động cho toàn bộ luồng thanh toán.',
+  );
   w.line('', { lineHeight: 4 });
 
-  w.line('Lập trình viên Frontend | Công ty Cổ phần Ánh Dương | Hà Nội | Tháng 6/2020 - Tháng 2/2022', {
-    size: 10,
-    font: 'bold',
-    lineHeight: 14,
-  });
-  w.bullet('Phát triển giao diện quản trị bằng React và TypeScript cho hệ thống quản lý đào tạo nội bộ.');
-  w.bullet('Phối hợp với nhóm thiết kế để chuẩn hóa bộ thành phần giao diện, giảm 30% thời gian phát triển tính năng.');
+  w.line(
+    'Lập trình viên Frontend | Công ty Cổ phần Ánh Dương | Hà Nội | Tháng 6/2020 - Tháng 2/2022',
+    {
+      size: 10,
+      font: 'bold',
+      lineHeight: 14,
+    },
+  );
+  w.bullet(
+    'Phát triển giao diện quản trị bằng React và TypeScript cho hệ thống quản lý đào tạo nội bộ.',
+  );
+  w.bullet(
+    'Phối hợp với nhóm thiết kế để chuẩn hóa bộ thành phần giao diện, giảm 30% thời gian phát triển tính năng.',
+  );
   w.line('', { lineHeight: 4 });
 
   w.sectionTitle('Học vấn');
-  w.line('Đại học Bách khoa TP. Hồ Chí Minh | Kỹ sư Công nghệ thông tin | 2016 - 2020 | GPA: 3.6/4.0', {
-    size: 10,
-    font: 'bold',
-    lineHeight: 14,
-  });
+  w.line(
+    'Đại học Bách khoa TP. Hồ Chí Minh | Kỹ sư Công nghệ thông tin | 2016 - 2020 | GPA: 3.6/4.0',
+    {
+      size: 10,
+      font: 'bold',
+      lineHeight: 14,
+    },
+  );
   w.line('Đồ án tốt nghiệp: Hệ thống gợi ý lộ trình học tập cá nhân hóa cho sinh viên.', {
     size: 9.5,
     color: COLOR_MUTED,
@@ -276,17 +316,22 @@ function buildVietnameseCv(doc, fonts) {
   w.line('Công cụ: Docker, Git, GitHub Actions, Figma', { size: 9.5, lineHeight: 13.5 });
 
   w.sectionTitle('Dự án');
-  w.line('VietMentor Study Hub | Trưởng nhóm phát triển | github.com/minhanhnguyen/study-hub | Tháng 5/2023 - Hiện tại', {
-    size: 10,
-    font: 'bold',
-    lineHeight: 14,
-  });
+  w.line(
+    'VietMentor Study Hub | Trưởng nhóm phát triển | github.com/minhanhnguyen/study-hub | Tháng 5/2023 - Hiện tại',
+    {
+      size: 10,
+      font: 'bold',
+      lineHeight: 14,
+    },
+  );
   w.line('Công nghệ: Next.js, TypeScript, PostgreSQL, Tailwind CSS', {
     size: 9.5,
     color: COLOR_MUTED,
     lineHeight: 13.5,
   });
-  w.bullet('Nền tảng quản lý lộ trình du học cho học viên với bảng tiến độ, nhắc việc và kho tài liệu.');
+  w.bullet(
+    'Nền tảng quản lý lộ trình du học cho học viên với bảng tiến độ, nhắc việc và kho tài liệu.',
+  );
   w.bullet('Tích hợp tìm kiếm toàn văn và xuất báo cáo tiến độ hằng tuần cho phụ huynh.');
 
   w.sectionTitle('Chứng chỉ & năng lực khác');
@@ -335,11 +380,14 @@ function buildMessyCv(doc, fonts) {
   left.line('Công cụ: Docker, Git, Vercel, Figma', { size: 9, lineHeight: 12.5 });
 
   left.sectionTitle('Học vấn');
-  left.line('Đại học Công nghệ - Đại học Quốc gia Hà Nội | Cử nhân Khoa học Máy tính | 2015 - 2019 | GPA: 3.5/4.0', {
-    size: 9,
-    font: 'bold',
-    lineHeight: 12.5,
-  });
+  left.line(
+    'Đại học Công nghệ - Đại học Quốc gia Hà Nội | Cử nhân Khoa học Máy tính | 2015 - 2019 | GPA: 3.5/4.0',
+    {
+      size: 9,
+      font: 'bold',
+      lineHeight: 12.5,
+    },
+  );
 
   left.sectionTitle('Chứng chỉ');
   left.line('IELTS 7.0 (2021)', { size: 9, lineHeight: 12.5 });
@@ -356,8 +404,12 @@ function buildMessyCv(doc, fonts) {
     color: COLOR_MUTED,
     lineHeight: 12,
   });
-  right.bullet('Dẫn dắt nhóm 4 người phát triển cổng quản trị dịch vụ đám mây cho khách hàng doanh nghiệp.');
-  right.bullet('Giảm 35% thời gian tải biểu đồ bằng cách tối ưu truy vấn và dùng bộ nhớ đệm phía máy chủ.');
+  right.bullet(
+    'Dẫn dắt nhóm 4 người phát triển cổng quản trị dịch vụ đám mây cho khách hàng doanh nghiệp.',
+  );
+  right.bullet(
+    'Giảm 35% thời gian tải biểu đồ bằng cách tối ưu truy vấn và dùng bộ nhớ đệm phía máy chủ.',
+  );
   right.line('', { lineHeight: 3 });
 
   right.line('Frontend Developer | Shopee | 09/2022 - 02/2024', {
@@ -365,8 +417,12 @@ function buildMessyCv(doc, fonts) {
     font: 'bold',
     lineHeight: 13,
   });
-  right.bullet('Phát triển các màn hình quản lý đơn hàng bằng React, TypeScript và hệ thống thiết kế nội bộ.');
-  right.bullet('Viết kiểm thử đơn vị và kiểm thử tích hợp, nâng độ bao phủ mã nguồn từ 48% lên 76%.');
+  right.bullet(
+    'Phát triển các màn hình quản lý đơn hàng bằng React, TypeScript và hệ thống thiết kế nội bộ.',
+  );
+  right.bullet(
+    'Viết kiểm thử đơn vị và kiểm thử tích hợp, nâng độ bao phủ mã nguồn từ 48% lên 76%.',
+  );
   right.line('', { lineHeight: 3 });
 
   right.line('Web Developer @ Freelance | 2021 - 2022', {
@@ -374,7 +430,9 @@ function buildMessyCv(doc, fonts) {
     font: 'bold',
     lineHeight: 13,
   });
-  right.bullet('Xây dựng website bán hàng cho các doanh nghiệp nhỏ, tích hợp thanh toán trực tuyến và quản trị nội dung.');
+  right.bullet(
+    'Xây dựng website bán hàng cho các doanh nghiệp nhỏ, tích hợp thanh toán trực tuyến và quản trị nội dung.',
+  );
   right.line('', { lineHeight: 3 });
 
   right.sectionTitle('Dự án');
@@ -383,17 +441,30 @@ function buildMessyCv(doc, fonts) {
     font: 'bold',
     lineHeight: 13,
   });
-  right.line('Tech stack: React, TypeScript, Vite', { size: 9, color: COLOR_MUTED, lineHeight: 12.5 });
-  right.bullet('Công cụ tạo CV trực tuyến hỗ trợ nhiều mẫu, kéo thả và xuất PDF tiếng Việt chính xác.');
+  right.line('Tech stack: React, TypeScript, Vite', {
+    size: 9,
+    color: COLOR_MUTED,
+    lineHeight: 12.5,
+  });
+  right.bullet(
+    'Công cụ tạo CV trực tuyến hỗ trợ nhiều mẫu, kéo thả và xuất PDF tiếng Việt chính xác.',
+  );
   right.bullet('Triển khai tự động lên hosting miễn phí sau mỗi lần hợp nhất vào nhánh chính.');
 
   right.line('', { lineHeight: 4 });
-  right.line('Study Notes API | Backend Developer | github.com/quocbao/study-notes-api | 2020 - 2021', {
-    size: 9.5,
-    font: 'bold',
-    lineHeight: 13,
+  right.line(
+    'Study Notes API | Backend Developer | github.com/quocbao/study-notes-api | 2020 - 2021',
+    {
+      size: 9.5,
+      font: 'bold',
+      lineHeight: 13,
+    },
+  );
+  right.line('Công nghệ: Node.js, Express, PostgreSQL', {
+    size: 9,
+    color: COLOR_MUTED,
+    lineHeight: 12.5,
   });
-  right.line('Công nghệ: Node.js, Express, PostgreSQL', { size: 9, color: COLOR_MUTED, lineHeight: 12.5 });
   right.bullet('API quản lý ghi chú học tập có xác thực, phân quyền và tài liệu OpenAPI đầy đủ.');
 }
 

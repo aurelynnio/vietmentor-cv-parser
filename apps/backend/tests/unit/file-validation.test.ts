@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateFileMeta } from '../../src/lib/file-validation';
-import {
-  FILE_ERROR_MESSAGES,
-  hasPdfMagicBytes,
-  MAX_FILE_SIZE,
-} from '@cv/contracts';
+import { FILE_ERROR_MESSAGES, hasPdfMagicBytes, MAX_FILE_SIZE } from '@cv/contracts';
 
 describe('API file validation', () => {
   it('accepts a PDF at the configured upload limit', () => {
@@ -19,9 +15,7 @@ describe('API file validation', () => {
 
   it('accepts uppercase extensions and mobile PDF MIME fallbacks', () => {
     for (const type of ['application/pdf', '', 'application/octet-stream']) {
-      expect(
-        validateFileMeta({ name: 'CV_SAMPLE.PDF', type, size: 100 }),
-      ).toEqual({ ok: true });
+      expect(validateFileMeta({ name: 'CV_SAMPLE.PDF', type, size: 100 })).toEqual({ ok: true });
     }
   });
 
@@ -53,9 +47,11 @@ describe('API file validation', () => {
       status: 400,
     });
 
-    expect(
-      validateFileMeta({ name: 'cv.pdf', type: 'text/plain', size: 100 }),
-    ).toMatchObject({ ok: false, code: 'INVALID_FILE_TYPE', status: 400 });
+    expect(validateFileMeta({ name: 'cv.pdf', type: 'text/plain', size: 100 })).toMatchObject({
+      ok: false,
+      code: 'INVALID_FILE_TYPE',
+      status: 400,
+    });
   });
 
   it('finds the PDF signature only within the first 1024 bytes', () => {

@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  getBackendApiBaseUrl,
-  warmBackendApi,
-} from '@/lib/backend-api';
+import { getBackendApiBaseUrl, warmBackendApi } from '@/lib/backend-api';
 
 beforeEach(() => {
   window.sessionStorage.clear();
@@ -46,7 +43,8 @@ describe('backend API URL and Render warm-up', () => {
 
   it('does not cache a failed warm-up and does not block when the API URL is missing', async () => {
     vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://cv-api.example.com');
-    const fetchMock = vi.fn<typeof fetch>()
+    const fetchMock = vi
+      .fn<typeof fetch>()
       .mockRejectedValueOnce(new Error('network unavailable'))
       .mockResolvedValueOnce(new Response(null, { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);

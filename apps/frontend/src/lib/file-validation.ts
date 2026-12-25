@@ -40,16 +40,12 @@ function validateFileMeta(file: File): FileValidationResult {
   return { ok: true };
 }
 
-export async function validatePdfFile(
-  file: File,
-): Promise<FileValidationResult> {
+export async function validatePdfFile(file: File): Promise<FileValidationResult> {
   const metaResult = validateFileMeta(file);
   if (!metaResult.ok) return metaResult;
 
   try {
-    const header = new Uint8Array(
-      await file.slice(0, PDF_MAGIC_BYTE_WINDOW).arrayBuffer(),
-    );
+    const header = new Uint8Array(await file.slice(0, PDF_MAGIC_BYTE_WINDOW).arrayBuffer());
     if (!hasPdfMagicBytes(header)) {
       return {
         ok: false,

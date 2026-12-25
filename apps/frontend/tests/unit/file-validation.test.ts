@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  FILE_ERROR_MESSAGES,
-  MAX_FILE_SIZE,
-} from '@cv/contracts';
+import { FILE_ERROR_MESSAGES, MAX_FILE_SIZE } from '@cv/contracts';
 import { formatFileSize, validatePdfFile } from '@/lib/file-validation';
 
 const encoder = new TextEncoder();
@@ -14,16 +11,12 @@ function makeFile(name: string, type: string, bytes: Uint8Array): File {
 
 describe('file validation', () => {
   it('accepts a valid PDF file', async () => {
-    const result = await validatePdfFile(
-      makeFile('cv.pdf', 'application/pdf', validHeader),
-    );
+    const result = await validatePdfFile(makeFile('cv.pdf', 'application/pdf', validHeader));
     expect(result).toEqual({ ok: true });
   });
 
   it('accepts an uppercase .PDF extension with an empty or generic MIME type', async () => {
-    const uppercase = await validatePdfFile(
-      makeFile('CV_Sample.PDF', '', validHeader),
-    );
+    const uppercase = await validatePdfFile(makeFile('CV_Sample.PDF', '', validHeader));
     expect(uppercase).toEqual({ ok: true });
 
     const generic = await validatePdfFile(
@@ -43,9 +36,7 @@ describe('file validation', () => {
       message: FILE_ERROR_MESSAGES.INVALID_FILE_TYPE,
     });
 
-    const wrongMime = await validatePdfFile(
-      makeFile('cv.pdf', 'text/plain', validHeader),
-    );
+    const wrongMime = await validatePdfFile(makeFile('cv.pdf', 'text/plain', validHeader));
     expect(wrongMime).toMatchObject({
       ok: false,
       code: 'INVALID_FILE_TYPE',
@@ -79,9 +70,7 @@ describe('file validation', () => {
   it('finds %PDF- within the first 1024 bytes, including a leading offset', async () => {
     const bytes = new Uint8Array(2048);
     bytes.set(validHeader, 600);
-    const result = await validatePdfFile(
-      makeFile('offset.pdf', 'application/pdf', bytes),
-    );
+    const result = await validatePdfFile(makeFile('offset.pdf', 'application/pdf', bytes));
     expect(result).toEqual({ ok: true });
 
     const tooLate = new Uint8Array(2048);

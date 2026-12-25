@@ -3,12 +3,7 @@
 import { GraduationCap, Plus, Trash2 } from 'lucide-react';
 import { useFieldArray, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { EmptyState } from '@/components/StateViews';
-import {
-  Button,
-  IconButton,
-  TextAreaField,
-  TextField,
-} from '@/components/ui/Fields';
+import { Button, IconButton, TextAreaField, TextField } from '@/components/ui/Fields';
 import { createEmptyEducation, type CVContent } from '@cv/contracts';
 import { isPresentMarker } from '@/lib/date-utils';
 
@@ -45,24 +40,18 @@ export function EducationEditor() {
         const item = value[index];
         if (!item) return null;
 
+        const startDateError = errors.education?.[index]?.startDate?.message;
         const dateError = errors.education?.[index]?.endDate?.message;
         const endDateRegistration = register(`education.${index}.endDate` as const);
         const label = item.institution.trim() || 'education entry';
 
         return (
-          <article
-            key={field.id}
-            className="rounded-lg border border-slate-300 bg-slate-50 p-4"
-          >
+          <article key={field.id} className="rounded-lg border border-slate-300 bg-slate-50 p-4">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Education {index + 1}
               </p>
-              <IconButton
-                variant="danger"
-                label={`Remove ${label}`}
-                onClick={() => remove(index)}
-              >
+              <IconButton variant="danger" label={`Remove ${label}`} onClick={() => remove(index)}>
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </IconButton>
             </div>
@@ -97,6 +86,7 @@ export function EducationEditor() {
                 id={`education-${item.id}-start`}
                 label="Start date"
                 placeholder="e.g. 2016"
+                error={startDateError}
                 {...register(`education.${index}.startDate` as const)}
               />
               <TextField
@@ -105,13 +95,23 @@ export function EducationEditor() {
                 disabled={item.isCurrent}
                 placeholder={item.isCurrent ? 'Present' : 'e.g. 2020 or Present'}
                 error={dateError}
-                helper={item.isCurrent ? 'Current study — shown as Present in the export.' : 'Leave empty if unknown, or type Present.'}
+                helper={
+                  item.isCurrent
+                    ? 'Current study — shown as Present in the export.'
+                    : 'Leave empty if unknown, or type Present.'
+                }
                 {...endDateRegistration}
                 onBlur={(event) => {
                   endDateRegistration.onBlur(event);
                   if (!item.isCurrent && isPresentMarker(event.target.value)) {
-                    setValue(`education.${index}.isCurrent`, true, { shouldDirty: true, shouldValidate: true });
-                    setValue(`education.${index}.endDate`, '', { shouldDirty: true, shouldValidate: true });
+                    setValue(`education.${index}.isCurrent`, true, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                    setValue(`education.${index}.endDate`, '', {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
                   }
                 }}
               />
@@ -125,11 +125,23 @@ export function EducationEditor() {
             </div>
 
             <label className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-medium text-slate-800">
-              <input type="checkbox" checked={item.isCurrent} onChange={(event) => {
-                const isCurrent = event.target.checked;
-                setValue(`education.${index}.isCurrent`, isCurrent, { shouldDirty: true, shouldValidate: true });
-                if (isCurrent) setValue(`education.${index}.endDate`, '', { shouldDirty: true, shouldValidate: true });
-              }} className="h-5 w-5 accent-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-700 focus-visible:ring-offset-2" />
+              <input
+                type="checkbox"
+                checked={item.isCurrent}
+                onChange={(event) => {
+                  const isCurrent = event.target.checked;
+                  setValue(`education.${index}.isCurrent`, isCurrent, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                  if (isCurrent)
+                    setValue(`education.${index}.endDate`, '', {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                }}
+                className="h-5 w-5 accent-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-700 focus-visible:ring-offset-2"
+              />
               I am currently studying here
             </label>
 
