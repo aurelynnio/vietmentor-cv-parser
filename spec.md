@@ -276,7 +276,7 @@ Compact layout on `360px` (e.g., 2×2 grid or stacked step badges) with `aria-cu
 1. **Upload (`UploadPanel.tsx` using `react-dropzone`):**
    - Configure `multiple: false`, `accept: { 'application/pdf': ['.pdf'] }`, `maxSize: MAX_FILE_SIZE` (verify case-insensitive `.PDF` and mobile MIME quirks carefully; let server magic-bytes check be final authority).
    - Map `fileRejections` to styled inline error cards (`too-many-files`, `file-invalid-type`, `file-too-large`).
-   - Show selected file name (wrapped safely on `360px`), formatted size, and honest stage-based progress (local validation → backend connection/warm-up → upload and analysis). Disable duplicate upload while parsing.
+   - Show selected file name (wrapped safely on `360px`), formatted size, and honest stage-based progress (local validation → upload and analysis; the backend warm-up runs in the background and is not shown as a step). Disable duplicate upload while parsing.
    - Warm up `GET /health` in the background on first load, and no more than once per ten minutes per browser tab. A failed warm-up must not block upload. Give one parse request up to 120 seconds; do not automatically retry it because that could call Groq twice.
    - Check `content-type` before parsing a response so non-JSON host errors (`413`, `502`, `504`) always render a clean styled error state.
 2. **Review (`ReviewPanel.tsx`):**

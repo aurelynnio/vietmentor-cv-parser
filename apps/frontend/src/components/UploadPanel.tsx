@@ -29,11 +29,10 @@ import {
   parseSuccessResponseSchema,
 } from '@/lib/api-response-schema';
 
-type ParseStage = 'idle' | 'validating' | 'connecting' | 'processing';
+type ParseStage = 'idle' | 'validating' | 'processing';
 
 const STAGES: Array<{ id: Exclude<ParseStage, 'idle'>; label: string }> = [
   { id: 'validating', label: 'Validating PDF…' },
-  { id: 'connecting', label: 'Connecting to the backend…' },
   { id: 'processing', label: 'Uploading the PDF and waiting for analysis…' },
 ];
 

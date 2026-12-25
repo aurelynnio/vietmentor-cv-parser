@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyContent } from '@cv/contracts';
 import { UploadPanel } from '@/components/UploadPanel';
@@ -93,6 +100,25 @@ describe('UploadPanel parse flow', () => {
       'https://cv-api.example.com/api/parse',
     );
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
+  });
+
+  it('lists only the parsing steps that really run while a request is in flight', async () => {
+    const onParsed = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => new Promise<Response>(() => {})),
+    );
+
+    const { container } = render(<UploadPanel onParsed={onParsed} />);
+    selectPdf(container);
+
+    const progress = await screen.findByRole('list', { name: 'Parsing progress' });
+    expect(
+      within(progress)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Validating PDF…', 'Uploading the PDF and waiting for analysis…']);
+    expect(screen.queryByText(/connecting to the backend/i)).toBeNull();
   });
 
   it('maps a timeout while reading the response body to the timeout message', async () => {
