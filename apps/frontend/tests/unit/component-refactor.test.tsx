@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EducationEditor } from '@/components/editors/EducationEditor';
@@ -11,11 +12,16 @@ import { ProjectsEditor } from '@/components/editors/ProjectsEditor';
 import { SkillsEditor } from '@/components/editors/SkillsEditor';
 import { UploadPanel } from '@/components/UploadPanel';
 import {
+  DATE_FORMAT_HINT,
   createEmptyContent,
+  createEmptyEducation,
+  createEmptyExperience,
+  createEmptyProject,
   FILE_ERROR_MESSAGES,
   MAX_FILE_SIZE,
   type CVContent,
 } from '@cv/contracts';
+import { cvEditorSchema } from '@/lib/schema';
 
 afterEach(() => cleanup());
 
@@ -36,6 +42,27 @@ function EditorHarness({
   return (
     <FormProvider {...form}>
       <FormSnapshot />
+      {children}
+    </FormProvider>
+  );
+}
+
+function ValidatedEditorHarness({
+  children,
+  initial = createEmptyContent(),
+}: {
+  children: ReactNode;
+  initial?: CVContent;
+}) {
+  const form = useForm<CVContent>({
+    defaultValues: initial,
+    resolver: zodResolver(cvEditorSchema),
+  });
+  return (
+    <FormProvider {...form}>
+      <button type="button" onClick={() => void form.trigger()}>
+        Validate form
+      </button>
       {children}
     </FormProvider>
   );
@@ -171,6 +198,61 @@ describe('library-backed upload, dialog, and form controls', () => {
     expect(screen.getByLabelText('Project name')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove project entry' }));
     expect(screen.queryByLabelText('Project name')).toBeNull();
+  });
+
+  it('shows the same end-date helper guidance on project entries as on experience and education', async () => {
+    const initial = createEmptyContent();
+    initial.projects = [{ ...createEmptyProject(), id: 'project-1', name: 'CV tool' }];
+    render(
+      <EditorHarness initial={initial}>
+        <ProjectsEditor />
+      </EditorHarness>,
+    );
+
+    expect(screen.getByText('Leave empty if unknown, or type Present.')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('This project is ongoing'));
+    await waitFor(() => {
+      expect(
+        screen.getByText('Current project — shown as Present in the export.'),
+      ).toBeTruthy();
+    });
+  });
+
+  it('shows start-date validation errors on the start field for each editor', async () => {
+    const initial = createEmptyContent();
+    initial.experience = [
+      { ...createEmptyExperience(), id: 'exp-1', startDate: 'sometime' },
+    ];
+    initial.education = [
+      { ...createEmptyEducation(), id: 'edu-1', startDate: 'sometime' },
+    ];
+    initial.projects = [
+      { ...createEmptyProject(), id: 'proj-1', name: 'CV tool', startDate: 'sometime' },
+    ];
+    render(
+      <ValidatedEditorHarness initial={initial}>
+        <ExperienceEditor />
+        <EducationEditor />
+        <ProjectsEditor />
+      </ValidatedEditorHarness>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Validate form' }));
+    await waitFor(() => {
+      expect(screen.getAllByText(DATE_FORMAT_HINT)).toHaveLength(3);
+    });
+    const startInputs = screen.getAllByLabelText('Start date');
+    expect(startInputs).toHaveLength(3);
+    for (const input of startInputs) {
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+    }
+  });
+
+  it('exposes the upload dropzone as a button for assistive technology', () => {
+    render(<UploadPanel onParsed={() => {}} />);
+    expect(
+      screen.getByRole('button', { name: /drop your cv here/i }),
+    ).toBeTruthy();
   });
 
   it('reports a rejected non-PDF through the existing file validation message', async () => {

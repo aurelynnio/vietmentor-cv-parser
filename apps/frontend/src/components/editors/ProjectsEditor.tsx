@@ -57,6 +57,7 @@ export function ProjectsEditor() {
         const item = value[index];
         if (!item) return null;
 
+        const startDateError = errors.projects?.[index]?.startDate?.message;
         const dateError = errors.projects?.[index]?.endDate?.message;
         const urlError = errors.projects?.[index]?.url?.message;
         const label = item.name.trim() || 'project entry';
@@ -106,6 +107,7 @@ export function ProjectsEditor() {
                 id={`project-${item.id}-start`}
                 label="Start date"
                 placeholder="e.g. 2023 or Jan 2023"
+                error={startDateError}
                 {...register(`projects.${index}.startDate` as const)}
               />
               <TextField
@@ -114,7 +116,11 @@ export function ProjectsEditor() {
                 disabled={item.isCurrent}
                 placeholder={item.isCurrent ? 'Present' : 'e.g. 2024 or Present'}
                 error={dateError}
-                helper="“Present” and “Hiện tại” are kept as written."
+                helper={
+                  item.isCurrent
+                    ? 'Current project — shown as Present in the export.'
+                    : 'Leave empty if unknown, or type Present.'
+                }
                 {...endDateRegistration}
                 onBlur={(event) => {
                   endDateRegistration.onBlur(event);

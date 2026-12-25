@@ -383,7 +383,6 @@ export const API_ERROR_MESSAGES = {
   INVALID_UPLOAD: 'The upload could not be processed. Please check the file and try again.',
   ORIGIN_NOT_ALLOWED: 'This website is not allowed to access the CV API.',
   RATE_LIMITED: 'Too many uploads. Please wait a little while before trying again.',
-  MULTI_CV_DOCUMENT: 'This PDF appears to contain multiple CVs. Please upload one CV per file.',
   INTERNAL_ERROR: 'Something went wrong while parsing this PDF. Please try again.',
 } as const;
 

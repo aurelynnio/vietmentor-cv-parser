@@ -15,7 +15,7 @@ CV Studio imports a text-based PDF CV, extracts and reviews its sections, lets t
 - Bilingual rule extraction plus Groq Structured Outputs when a Groq key is configured. Local rules fill dependable contact fields and missing records; the offline rules parser remains available.
 - Review flags with short reasons instead of invented confidence percentages.
 - Editors for contact, summary, experience, education, skills, projects, and extra sections such as awards and certifications.
-- Keyboard-accessible experience reorder controls, inline URL/date/email validation, debounced local draft save, and v1 draft migration.
+- Keyboard-accessible experience reorder controls, inline URL/date/email validation, and debounced local draft save.
 - Single-column PDF export with static Noto Sans fonts and clickable URLs.
 
 ## Requirements and setup
@@ -40,11 +40,13 @@ Environment variables:
 | --- | --- |
 | `GROQ_API_KEY` | Server-only Groq credential; empty means offline rules mode. |
 | `GROQ_MODEL` | Structured-output model; defaults to `openai/gpt-oss-120b`. |
-| `LLM_TIMEOUT_MS` | Per-request timeout, default 15 seconds and capped at 60 seconds. |
+| `LLM_TIMEOUT_MS` | Per-request Groq timeout, default 15 seconds and capped at 60 seconds. |
 | `PORT` / `API_PORT` | Express port; host `PORT` takes precedence, local default is 3001. |
 | `FRONTEND_URLS` | Comma-separated exact browser origins allowed by Express CORS. Do not use `*`. |
 | `TRUST_PROXY_HOPS` | Trusted proxy hops for request IPs; use `0` locally and `1` on Render. |
 | `NEXT_PUBLIC_API_URL` | Public Express API origin compiled into the Next.js frontend at build time. Set it before the Vercel build. |
+
+The backend exits at startup when an explicitly configured port, proxy hop count, or provider timeout is malformed. Empty optional provider credentials remain valid and select offline rules mode.
 
 Groq documents `openai/gpt-oss-120b` as supporting strict JSON Schema outputs and low/medium/high reasoning effort. This app asks for low reasoning effort and validates the returned JSON with the shared Zod schema. See [Groq model docs](https://console.groq.com/docs/model/openai/gpt-oss-120b), [Structured Outputs requirements](https://console.groq.com/docs/structured-outputs), and [reasoning controls](https://console.groq.com/docs/api-reference).
 
@@ -69,9 +71,9 @@ This is an npm-workspaces Turborepo. `apps/frontend` and `apps/backend` run as s
 - **Hybrid extraction:** rules reliably recover common contact fields and provide an offline fallback; Groq helps with varied CV wording and section structure. Both paths are validated and can be reviewed in the UI.
 - **Strict schema:** `ParsedCvSchema` has required keys with `null` for unknown scalar values and empty arrays for missing lists. IDs are generated after parsing in `CvDocument`.
 - **PDF layout:** `unpdf` exposes text item position, size, and font information. The backend detects a wide vertical gap, groups items by line within each column, and emits the left column before the right column between full-width rows. Prominent font size and recognizable bold font names provide conservative hints for visually styled headings. This is a heuristic; unusual Canva/TopCV designs can still need user edits.
-- **Failure handling:** malformed/schema-invalid output gets one repair request. Provider rate/5xx retry has a separate short policy. Authentication, timeout, quota, schema, and network failures produce safe rule fallback and a visible warning.
+- **Failure handling:** each parse makes one Groq request with a single timeout and no automatic retry or repair request. Invalid JSON, schema-invalid output, authentication, rate-limit, server, timeout, and network failures all fall back to the rules parser with a visible warning.
 - **Semantic checks:** date order, current/end-date consistency, email, and URLs are checked separately from JSON shape. Parse-time issues are warnings; edit-time issues are inline form errors.
-- **Persistence:** drafts are saved to versioned browser `localStorage` after a 500 ms debounce. They do not sync across browsers/devices. Version 1 drafts migrate to the current shared shape.
+- **Persistence:** drafts are saved to versioned browser `localStorage` after a 500 ms debounce. They do not sync across browsers/devices.
 - **PDF export:** `@react-pdf/renderer` renders edited state directly in the browser. Static Noto Sans font files support Vietnamese glyphs; no screenshot-based PDF export is used.
 
 The column reconstruction approach is informed by the public OpenResume discussion of coordinate-aware PDF text ordering, but no OpenResume code is copied. See [OpenResume](https://github.com/xitanggg/open-resume) (AGPL-3.0); its English-oriented section rules are not used as this project's parser.
@@ -84,14 +86,14 @@ The column reconstruction approach is informed by the public OpenResume discussi
 | `apps/backend/src/routes/parse.route.ts` → `controllers/parse.controller.ts` → `services/parse-cv.service.ts` | Express maps the upload request to the parser service and returns the shared success or error envelope. |
 | `apps/backend/src/lib/file-validation.ts` and `pdf-extract.ts` | Enforce upload limits, inspect PDF pages, extract text and contact links, and rebuild reading order across columns. |
 | `apps/backend/src/lib/parser/index.ts` | Orchestrates deterministic extraction, optional Groq output, merging, semantic warnings, and section review flags. |
-| `apps/backend/src/lib/parser/llm-parser.ts` and `fallback-rules.ts` | Groq requests use strict structured output, schema validation, one schema repair attempt, and separate provider retries. The rule parser keeps local use available without an API key. Contact and record parsing live in `parser/fallback/`. |
+| `apps/backend/src/lib/parser/llm-parser.ts` and `fallback-rules.ts` | Groq requests use strict structured output, JSON parsing, and shared Zod validation, with no retry or repair request. The rule parser keeps local use available without an API key. Contact and record parsing live in `parser/fallback/`. |
 | `apps/frontend/src/app/page.tsx`, `components/UploadPanel.tsx`, `ReviewPanel.tsx`, and `EditWorkspace.tsx` | Own the upload → review → edit flow. Section-specific forms live in `components/editors/`. |
-| `apps/frontend/src/lib/storage.ts` and `storage-schema.ts` | Validate, version, migrate, and persist the browser draft. The draft stays local to that browser. |
+| `apps/frontend/src/lib/storage.ts` and `storage-schema.ts` | Validate, version, and persist the browser draft. The draft stays local to that browser. |
 | `apps/frontend/src/components/pdf/CvPdfDocument.tsx` and `ExportPanel.tsx` | Render the current edited state as a single-column PDF and start the download. |
 
-For a small live change, a dedicated `contact.website` field would touch the shared contact schema, the deterministic and LLM normalization paths, `ContactEditor`, storage migration, PDF rendering, and the relevant parser/editor/export tests. Today, website URLs use the existing `contact.links` list, so the current model does not discard them.
+For a small live change, a dedicated `contact.website` field would touch the shared contact schema, the deterministic and LLM normalization paths, `ContactEditor`, storage validation, PDF rendering, and the relevant parser/editor/export tests. Today, website URLs use the existing `contact.links` list, so the current model does not discard them.
 
-The main trade-offs to explain are why the LLM is optional, why nullable values make strict output predictable, how syntax/schema/semantic/provider failures differ, why only schema failures get one repair attempt, and what local-only `localStorage` means. With more time, test layout and field accuracy against VietMentor's own CVs, conduct a manual accessibility/visual review, and evaluate OCR only if scanned PDFs become part of the required scope.
+The main trade-offs to explain are why the LLM is optional, why nullable values make strict output predictable, how syntax/schema/semantic/provider failures differ, why a failed provider request falls back to rules without retries, and what local-only `localStorage` means. With more time, test layout and field accuracy against VietMentor's own CVs, conduct a manual accessibility/visual review, and evaluate OCR only if scanned PDFs become part of the required scope.
 
 ## Tests and commands
 
@@ -106,7 +108,7 @@ npm run test:e2e
 
 The backend fixtures include English one-column, Vietnamese one-column, Vietnamese two-column/sidebar, image-only, and password-protected PDFs. Provider calls are stubbed in tests; CI requires no Groq secret. Playwright starts a local Express API and Next.js app, uses the sample CV, edits fields including a long email and URL, reloads, and exports a PDF.
 
-The upload-and-parse API flow is covered by `apps/backend/tests/integration/parse-route.test.ts`. Browser `localStorage` save/load and migration behavior is covered by `apps/frontend/tests/unit/storage.test.ts`.
+The upload-and-parse API flow is covered by `apps/backend/tests/integration/parse-route.test.ts`. Browser `localStorage` save/load and corrupted-draft recovery are covered by `apps/frontend/tests/unit/storage.test.ts`.
 
 The GitHub Actions workflow runs install, lint, typecheck, unit tests, integration tests, production build, and browser E2E on pushes and pull requests. After publishing the repository, enable the `Monorepo checks` status as a required branch-protection check. That GitHub setting is manual.
 
@@ -135,11 +137,13 @@ These settings are prepared for the repository; no Vercel or Render deployment h
 
 The upload request goes from the browser directly to Render. Vercel documents a default 4.5 MB Function request limit; an opt-in 20 MiB beta is available only for eligible Pro/Enterprise Node.js projects. The free-tier setup does not rely on that beta. See [Vercel Function limits](https://vercel.com/docs/functions/limitations) and the [20 MiB beta announcement](https://vercel.com/changelog/vercel-functions-now-support-request-bodies-up-to-20mib).
 
-Render Free services can spin down after 15 minutes without inbound traffic and take about a minute to spin back up. The frontend calls `/health` in the background on first load and at most once per ten minutes per tab, then waits for the health request before sending a parse request. A failed warm-up does not block the upload. The parse request has a 120-second timeout and is not automatically retried. See [Render free service limits](https://render.com/docs/free) and [Render health checks](https://render.com/docs/health-checks).
+Render Free services can spin down after 15 minutes without inbound traffic and take about a minute to spin back up. The frontend calls `/health` in the background on first load and at most once per ten minutes per tab. A failed warm-up does not block the upload, and the parse request starts without waiting for the health check. The parse request has a 120-second timeout and is not automatically retried. See [Render free service limits](https://render.com/docs/free) and [Render health checks](https://render.com/docs/health-checks).
 
 ## Privacy and limits
 
-The original PDF is held in Express memory during the request; no upload temp file is written. If `GROQ_API_KEY` is set, extracted CV text is sent to Groq for parsing. Never use the app with a key you have not configured yourself, and do not put provider keys in `NEXT_PUBLIC_*` variables. The browser draft stays in that browser's `localStorage`. API logs contain safe failure codes rather than CV text or provider response bodies.
+For internal use with real CVs, leave `GROQ_API_KEY` unset until the organization approves provider processing. Use the organization’s existing access controls for both the website and API; the browser origin allowlist is not an access control for the API. Use **Upload new CV** and confirm to clear the saved draft on that browser, or clear the site’s data in browser settings.
+
+The original PDF is held in Express memory during the request; no upload temp file is written. If `GROQ_API_KEY` is set, extracted CV text is sent to Groq for parsing. Never use the app with a key you have not configured yourself, and do not put provider keys in `NEXT_PUBLIC_*` variables. The browser draft stays in that browser's `localStorage`. Uploaded files and parsed CV content are not written to server logs or disk.
 
 CVs with no selectable text are rejected; there is no OCR. The parser does not promise exact results for every language, scan, font, or multi-column template. It does not ingest DOCX files or sync drafts between devices. Review extracted content before export, especially if the PDF contains columns, icons, tables, or unusual headings.
 

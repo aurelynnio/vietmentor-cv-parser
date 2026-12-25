@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   Document,
   Font,
@@ -7,7 +8,7 @@ import {
   Text,
   View,
 } from '@react-pdf/renderer';
-import type { CVContent, CVData, EducationItem, ExperienceItem, ProjectItem, SkillGroup } from '@cv/contracts';
+import type { CVContent, CVData } from '@cv/contracts';
 import { isSectionEmpty } from '@/lib/cv-validation';
 import {
   normalizeUrlForHref,
@@ -212,6 +213,13 @@ function hasText(value: string | undefined): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function nonEmptyItems<T>(
+  items: T[],
+  fields: (item: T) => Array<string | undefined>,
+): T[] {
+  return items.filter((item) => fields(item).some(hasText));
+}
+
 function formatDateRange(startDate: string, endDate: string, isCurrent = false): string {
   const start = startDate.trim();
   const end = isCurrent ? 'Present' : endDate.trim();
@@ -221,6 +229,63 @@ function formatDateRange(startDate: string, endDate: string, isCurrent = false):
 
 function joinParts(parts: Array<string | undefined>, separator = ' · '): string {
   return parts.filter(hasText).join(separator);
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function EntryHeader({
+  title,
+  subtitle,
+  dateRange,
+}: {
+  title: string;
+  subtitle?: string;
+  dateRange: string;
+}) {
+  return (
+    <View wrap={false} style={styles.entryHeader}>
+      <View style={styles.entryHeadingGroup}>
+        {hasText(title) ? <Text style={styles.entryTitle}>{title}</Text> : null}
+        {hasText(subtitle) ? <Text style={styles.entrySubtitle}>{subtitle}</Text> : null}
+      </View>
+      {dateRange ? <Text style={styles.entryDate}>{dateRange}</Text> : null}
+    </View>
+  );
+}
+
+function BulletRow({ text }: { text: string }) {
+  return (
+    <View style={styles.bulletRow}>
+      <Text style={styles.bulletMarker}>•</Text>
+      <Text style={styles.bulletText}>{text}</Text>
+    </View>
+  );
+}
+
+function BulletList({ bullets }: { bullets: string[] }) {
+  const [first, ...rest] = bullets;
+  if (!first) return null;
+  return (
+    <>
+      <View style={styles.bulletList}>
+        <BulletRow text={first} />
+      </View>
+      {rest.length > 0 ? (
+        <View>
+          {rest.map((bullet, index) => (
+            <BulletRow key={index} text={bullet} />
+          ))}
+        </View>
+      ) : null}
+    </>
+  );
 }
 
 function MultilineText({ text, style = styles.paragraph }: { text: string; style?: typeof styles.paragraph }) {
@@ -280,60 +345,6 @@ function buildContactEntries(content: CVContent): ContactEntry[] {
   return entries;
 }
 
-function nonEmptyExperience(items: ExperienceItem[]): ExperienceItem[] {
-  return items.filter(
-    (item) =>
-      hasText(item.role) ||
-      hasText(item.company) ||
-      hasText(item.location) ||
-      hasText(item.startDate) ||
-      hasText(item.endDate) ||
-      item.highlights.some(hasText),
-  );
-}
-
-function nonEmptyEducation(items: EducationItem[]): EducationItem[] {
-  return items.filter(
-    (item) =>
-      hasText(item.institution) ||
-      hasText(item.degree) ||
-      hasText(item.fieldOfStudy) ||
-      hasText(item.startDate) ||
-      hasText(item.endDate) ||
-      hasText(item.gpa) ||
-      item.details.some(hasText),
-  );
-}
-
-function nonEmptySkills(groups: SkillGroup[]): SkillGroup[] {
-  return groups.filter(
-    (group) => hasText(group.category) || group.items.some(hasText),
-  );
-}
-
-function nonEmptyProjects(items: ProjectItem[]): ProjectItem[] {
-  return items.filter(
-    (item) =>
-      hasText(item.name) ||
-      hasText(item.role) ||
-      hasText(item.url) ||
-      hasText(item.startDate) ||
-      hasText(item.endDate) ||
-      hasText(item.description) ||
-      item.technologies.some(hasText) ||
-      item.highlights.some(hasText),
-  );
-}
-
-function BulletRow({ text }: { text: string }) {
-  return (
-    <View style={styles.bulletRow}>
-      <Text style={styles.bulletMarker}>•</Text>
-      <Text style={styles.bulletText}>{text}</Text>
-    </View>
-  );
-}
-
 export function CvPdfDocument({
   data,
   fontSources,
@@ -344,10 +355,42 @@ export function CvPdfDocument({
   ensureCvPdfFonts(fontSources);
 
   const contactEntries = buildContactEntries(data);
-  const experience = nonEmptyExperience(data.experience);
-  const education = nonEmptyEducation(data.education);
-  const skills = nonEmptySkills(data.skills);
-  const projects = nonEmptyProjects(data.projects);
+  const experience = nonEmptyItems(data.experience, (item) => [
+    item.role,
+    item.company,
+    item.location,
+    item.startDate,
+    item.endDate,
+    ...item.highlights,
+  ]);
+  const education = nonEmptyItems(data.education, (item) => [
+    item.institution,
+    item.degree,
+    item.fieldOfStudy,
+    item.location,
+    item.startDate,
+    item.endDate,
+    item.gpa,
+    ...item.details,
+  ]);
+  const skills = nonEmptyItems(data.skills, (group) => [
+    group.category,
+    ...group.items,
+  ]);
+  const projects = nonEmptyItems(data.projects, (item) => [
+    item.name,
+    item.role,
+    item.url,
+    item.startDate,
+    item.endDate,
+    item.description,
+    ...item.technologies,
+    ...item.highlights,
+  ]);
+  const additionalSections = nonEmptyItems(
+    data.additionalSections,
+    (section) => [section.title, ...section.items],
+  );
   const hasHeader = hasText(data.contact.fullName) || contactEntries.length > 0;
   const documentTitle = hasText(data.contact.fullName)
     ? `${data.contact.fullName} — CV`
@@ -380,64 +423,36 @@ export function CvPdfDocument({
         ) : null}
 
         {!isSectionEmpty(data, 'summary') ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Summary</Text>
+          <Section title="Summary">
             <MultilineText text={data.summary} />
-          </View>
+          </Section>
         ) : null}
 
         {experience.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Experience</Text>
-            {experience.map((item, index) => {
-              const dateRange = formatDateRange(item.startDate, item.endDate, item.isCurrent);
-              const subtitle = joinParts([item.company, item.location]);
-              const bullets = item.highlights.filter(hasText);
-              const firstBullet = bullets[0];
-              const remainingBullets = bullets.slice(1);
-
-              return (
-                <View
-                  key={item.id}
-                  style={index === experience.length - 1 ? styles.entryLast : styles.entry}
-                >
-                  <View wrap={false} style={styles.entryHeader}>
-                    <View style={styles.entryHeadingGroup}>
-                      {hasText(item.role) ? (
-                        <Text style={styles.entryTitle}>{item.role}</Text>
-                      ) : null}
-                      {subtitle ? (
-                        <Text style={styles.entrySubtitle}>{subtitle}</Text>
-                      ) : null}
-                    </View>
-                    {dateRange ? (
-                      <Text style={styles.entryDate}>{dateRange}</Text>
-                    ) : null}
-                  </View>
-                  {firstBullet ? (
-                    <View style={styles.bulletList}>
-                      <BulletRow text={firstBullet} />
-                    </View>
-                  ) : null}
-                  {remainingBullets.length > 0 ? (
-                    <View>
-                      {remainingBullets.map((bullet, bulletIndex) => (
-                        <BulletRow key={bulletIndex} text={bullet} />
-                      ))}
-                    </View>
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
+          <Section title="Experience">
+            {experience.map((item, index) => (
+              <View
+                key={item.id}
+                style={index === experience.length - 1 ? styles.entryLast : styles.entry}
+              >
+                <EntryHeader
+                  title={item.role}
+                  subtitle={joinParts([item.company, item.location])}
+                  dateRange={formatDateRange(item.startDate, item.endDate, item.isCurrent)}
+                />
+                <BulletList bullets={item.highlights.filter(hasText)} />
+              </View>
+            ))}
+          </Section>
         ) : null}
 
         {education.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Education</Text>
+          <Section title="Education">
             {education.map((item, index) => {
-              const dateRange = formatDateRange(item.startDate, item.endDate, item.isCurrent);
-              const degreeLine = joinParts([item.degree, item.fieldOfStudy], ' — ');
+              const degreeLine = joinParts([
+                joinParts([item.degree, item.fieldOfStudy], ' — '),
+                item.location,
+              ]);
               const gpaText = hasText(item.gpa)
                 ? /^gpa\b/i.test(item.gpa.trim())
                   ? item.gpa
@@ -449,19 +464,11 @@ export function CvPdfDocument({
                   key={item.id}
                   style={index === education.length - 1 ? styles.entryLast : styles.entry}
                 >
-                  <View wrap={false} style={styles.entryHeader}>
-                    <View style={styles.entryHeadingGroup}>
-                      {hasText(item.institution) ? (
-                        <Text style={styles.entryTitle}>{item.institution}</Text>
-                      ) : null}
-                      {degreeLine ? (
-                        <Text style={styles.entrySubtitle}>{degreeLine}</Text>
-                      ) : null}
-                    </View>
-                    {dateRange ? (
-                      <Text style={styles.entryDate}>{dateRange}</Text>
-                    ) : null}
-                  </View>
+                  <EntryHeader
+                    title={item.institution}
+                    subtitle={degreeLine}
+                    dateRange={formatDateRange(item.startDate, item.endDate, item.isCurrent)}
+                  />
                   {gpaText ? <Text style={styles.metaLine}>{gpaText}</Text> : null}
                   {item.details.some(hasText) ? (
                     <View style={{ marginTop: 2 }}>
@@ -471,12 +478,11 @@ export function CvPdfDocument({
                 </View>
               );
             })}
-          </View>
+          </Section>
         ) : null}
 
         {skills.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Skills</Text>
+          <Section title="Skills">
             {skills.map((group) => {
               const items = group.items.filter(hasText);
               return (
@@ -491,18 +497,13 @@ export function CvPdfDocument({
                 </Text>
               );
             })}
-          </View>
+          </Section>
         ) : null}
 
         {projects.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Projects</Text>
+          <Section title="Projects">
             {projects.map((item, index) => {
-              const dateRange = formatDateRange(item.startDate, item.endDate, item.isCurrent);
               const techItems = item.technologies.filter(hasText);
-              const bullets = item.highlights.filter(hasText);
-              const firstBullet = bullets[0];
-              const remainingBullets = bullets.slice(1);
               const urlHref =
                 hasText(item.url) && validateUrl(item.url) === null
                   ? normalizeUrlForHref(item.url)
@@ -513,19 +514,11 @@ export function CvPdfDocument({
                   key={item.id}
                   style={index === projects.length - 1 ? styles.entryLast : styles.entry}
                 >
-                  <View wrap={false} style={styles.entryHeader}>
-                    <View style={styles.entryHeadingGroup}>
-                      {hasText(item.name) ? (
-                        <Text style={styles.entryTitle}>{item.name}</Text>
-                      ) : null}
-                      {hasText(item.role) ? (
-                        <Text style={styles.entrySubtitle}>{item.role}</Text>
-                      ) : null}
-                    </View>
-                    {dateRange ? (
-                      <Text style={styles.entryDate}>{dateRange}</Text>
-                    ) : null}
-                  </View>
+                  <EntryHeader
+                    title={item.name}
+                    subtitle={item.role}
+                    dateRange={formatDateRange(item.startDate, item.endDate, item.isCurrent)}
+                  />
                   {hasText(item.url) ? (
                     <Text style={styles.metaLine}>
                       {urlHref ? (
@@ -544,29 +537,19 @@ export function CvPdfDocument({
                       {techItems.join(', ')}
                     </Text>
                   ) : null}
-                  {firstBullet ? (
-                    <View style={styles.bulletList}>
-                      <BulletRow text={firstBullet} />
-                    </View>
-                  ) : null}
-                  {remainingBullets.length > 0 ? (
-                    <View>
-                      {remainingBullets.map((bullet, bulletIndex) => (
-                        <BulletRow key={bulletIndex} text={bullet} />
-                      ))}
-                    </View>
-                  ) : null}
+                  <BulletList bullets={item.highlights.filter(hasText)} />
                 </View>
               );
             })}
-          </View>
+          </Section>
         ) : null}
 
-        {data.additionalSections.filter((section) => hasText(section.title) || section.items.some(hasText)).map((section) => (
-          <View key={section.id} style={styles.section}>
-            <Text style={styles.sectionTitle}>{section.title || 'Additional information'}</Text>
-            {section.items.filter(hasText).map((item, index) => <BulletRow key={`${section.id}-${index}`} text={item} />)}
-          </View>
+        {additionalSections.map((section) => (
+          <Section key={section.id} title={section.title || 'Additional information'}>
+            {section.items.filter(hasText).map((item, index) => (
+              <BulletRow key={`${section.id}-${index}`} text={item} />
+            ))}
+          </Section>
         ))}
       </Page>
     </Document>

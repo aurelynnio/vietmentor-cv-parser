@@ -14,6 +14,12 @@ interface ReadSectionsResult {
   additionalSections: CVContent['additionalSections'];
 }
 
+/**
+ * Chia văn bản CV thành các block theo tiêu đề section.
+ * @param text - Văn bản CV.
+ * @param visualHeadingHints - Các tiêu đề nhận diện từ bố cục.
+ * @returns Các block, phần đầu và section bổ sung.
+ */
 function readSections(text: string, visualHeadingHints: string[] = []): ReadSectionsResult {
   const blocks: Blocks = { contact: [], summary: [], experience: [], education: [], skills: [], projects: [] };
   const before: string[] = [];
@@ -74,6 +80,11 @@ function readSections(text: string, visualHeadingHints: string[] = []): ReadSect
   };
 }
 
+/**
+ * Tạo summary ngắn từ các dòng giới thiệu trước section đầu tiên.
+ * @param before - Các dòng trước section.
+ * @returns Summary suy đoán hoặc chuỗi rỗng.
+ */
 function buildIntroSummary(before: string[]): string {
   if (before.length > 30) return '';
   const intro = before.slice(1).filter((line) => line.length > 35 && !isContactLine(line) && !/[?]$/.test(line)).slice(0, 3);
@@ -87,6 +98,12 @@ export interface RulesParseResult {
   hasSummaryHeading: boolean;
 }
 
+/**
+ * Parse CV bằng các quy tắc cục bộ khi không dùng LLM.
+ * @param text - Văn bản CV.
+ * @param visualHeadingHints - Gợi ý tiêu đề trực quan.
+ * @returns Nội dung CV, cảnh báo và trạng thái summary.
+ */
 export function parseCvWithRules(text: string, visualHeadingHints: string[] = []): RulesParseResult {
   const { before, blocks, hasSummaryHeading, additionalSections } = readSections(text, visualHeadingHints);
   const content = createEmptyContent();

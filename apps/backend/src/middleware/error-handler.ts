@@ -12,8 +12,6 @@ export const errorHandler: ErrorRequestHandler = (
     return;
   }
 
-  const errorName = error instanceof Error ? error.name : 'UnknownError';
-  console.error(`[api] Unexpected request error (${errorName})`);
   const payload: ApiErrorEnvelope = {
     error: {
       code: 'INTERNAL_ERROR',

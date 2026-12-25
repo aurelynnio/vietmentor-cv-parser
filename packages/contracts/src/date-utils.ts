@@ -116,10 +116,12 @@ export function isDateRangeValid(
 ): string | null {
   const start = startDate.trim();
   const end = endDate.trim();
-  if (!start || !end || isCurrent || isPresentMarker(end)) return null;
-
-  const parsedStart = parseDate(start);
-  const parsedEnd = parseDate(end);
+  const parsedStart = start ? parseDate(start) : null;
+  if (start && !parsedStart) return DATE_FORMAT_HINT;
+  const endIsPresent = isPresentMarker(end);
+  const parsedEnd = end && !endIsPresent ? parseDate(end) : null;
+  if (end && !endIsPresent && !parsedEnd) return DATE_FORMAT_HINT;
+  if (!start || !end || isCurrent || endIsPresent) return null;
   if (!parsedStart || !parsedEnd) return DATE_FORMAT_HINT;
   return endComparable(parsedEnd) < startComparable(parsedStart)
     ? END_BEFORE_START_MESSAGE

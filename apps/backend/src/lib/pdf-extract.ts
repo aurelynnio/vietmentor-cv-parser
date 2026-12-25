@@ -171,10 +171,10 @@ export async function extractPdfText(data: Uint8Array): Promise<PdfExtractionRes
     pdf = await getDocumentProxy(data, {
       maxImageSize: MAX_IMAGE_PIXELS,
     });
-    const inspection = await inspectPages(pdf);
-    if (inspection.totalPages > MAX_PDF_PAGES) {
+    if (pdf.numPages > MAX_PDF_PAGES) {
       throw new PdfExtractionError('TOO_MANY_PAGES');
     }
+    const inspection = await inspectPages(pdf);
 
     const [textResult, linkResult] = await Promise.all([
       extractTextItems(pdf),

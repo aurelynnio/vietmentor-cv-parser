@@ -4,6 +4,7 @@ import request from 'supertest';
 import { PDFDocument } from 'pdf-lib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
+import { parseRateLimit } from '../../src/middleware/parse-rate-limit';
 import { MAX_FILE_SIZE } from '@cv/contracts';
 import {
   LLM_FALLBACK_WARNING,
@@ -57,6 +58,11 @@ beforeEach(() => {
   delete process.env.GROQ_API_KEY;
   delete process.env.GROQ_MODEL;
   delete process.env.LLM_TIMEOUT_MS;
+  // The rate limiter store is shared across tests; reset local client keys so
+  // the suite never trips the 20-request window.
+  for (const key of ['127.0.0.1', '::ffff:127.0.0.1', '::1']) {
+    void parseRateLimit.resetKey(key);
+  }
 });
 
 afterEach(() => {
@@ -67,6 +73,8 @@ afterEach(() => {
 
 describe('POST /api/parse integration', () => {
   it('uploads, extracts, and returns parsed CV data for the English fixture', async () => {
+    const providerFetch = vi.fn<typeof fetch>().mockRejectedValue(new Error('Unexpected provider request'));
+    vi.stubGlobal('fetch', providerFetch);
     const response = await send(
       makeRequest(pdfFile('sample-cv-en.pdf', readFixture('sample-cv-en.pdf'))),
     );
@@ -98,6 +106,7 @@ describe('POST /api/parse integration', () => {
     expect(data.meta.pageCount).toBe(1);
     expect(Number.isNaN(Date.parse(data.meta.parsedAt))).toBe(false);
     expect(meta.rawTextLength).toBeGreaterThan(500);
+    expect(providerFetch).not.toHaveBeenCalled();
   });
 
   it('returns parsed Vietnamese content with diacritics intact', async () => {
@@ -132,6 +141,30 @@ describe('POST /api/parse integration', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data.contact.fullName).toBe('Alex Morgan');
+  });
+
+  it('preserves Vietnamese filenames in the parse metadata', async () => {
+    const response = await send(
+      makeRequest(pdfFile('Nguyễn Văn An - CV.pdf', readFixture('sample-cv-en.pdf'))),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.meta.fileName).toBe('Nguyễn Văn An - CV.pdf');
+  });
+
+  it('returns 429 RATE_LIMITED after the per-IP window limit', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      for (let requestIndex = 0; requestIndex < 20; requestIndex += 1) {
+        const response = await send(makeRequest());
+        expect(response.status).toBe(400);
+      }
+      const limited = await send(makeRequest());
+      expect(limited.status).toBe(429);
+      expect(limited.body.error).toMatchObject({ code: 'RATE_LIMITED' });
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('imports the Vietnamese two-column fixture with its key sections', async () => {
@@ -265,43 +298,6 @@ describe('POST /api/parse integration', () => {
     });
   });
 
-  it('returns 422 MULTI_CV_DOCUMENT for a PDF that bundles several CVs', async () => {
-    const doc = await PDFDocument.create();
-    const baseLine =
-      'Experienced engineer building reliable systems and leading teams across projects. ';
-    for (let pageIndex = 0; pageIndex < 5; pageIndex += 1) {
-      const page = doc.addPage();
-      let y = 780;
-      if (pageIndex === 0) {
-        for (const email of [
-          'alice@example.com',
-          'bob@example.com',
-          'carol@example.com',
-        ]) {
-          page.drawText(email, { x: 30, y, size: 9 });
-          y -= 18;
-        }
-      }
-      for (let lineIndex = 0; lineIndex < 28; lineIndex += 1) {
-        const line = `${baseLine}${pageIndex}-${lineIndex}`.slice(0, 92);
-        page.drawText(line, { x: 30, y, size: 8 });
-        y -= 24;
-      }
-    }
-    const bytes = new Uint8Array(await doc.save());
-
-    const response = await send(
-      makeRequest(pdfFile('bundle.pdf', bytes)),
-    );
-
-    expect(response.status).toBe(422);
-    const json = await readJson(response);
-    expect(json.error).toMatchObject({
-      code: 'MULTI_CV_DOCUMENT',
-      message: 'This PDF appears to contain multiple CVs. Please upload one CV per file.',
-    });
-  });
-
   it('returns a warning for short selectable text instead of calling it scanned', async () => {
     const doc = await PDFDocument.create();
     doc.addPage().drawText('Hello CV', { x: 50, y: 750, size: 12 });
@@ -319,7 +315,6 @@ describe('POST /api/parse integration', () => {
     process.env.GROQ_API_KEY = 'test-key';
     process.env.GROQ_MODEL = 'test-model';
     process.env.LLM_TIMEOUT_MS = '500';
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('private provider output', { status: 401 })),

@@ -1,5 +1,5 @@
 import type { CVContent, SectionKey } from './index';
-import { isDateRangeValid, parseDate } from './date-utils';
+import { DATE_FORMAT_HINT, isDateRangeValid, isPresentMarker, parseDate } from './date-utils';
 
 export interface CvSemanticIssue {
   section: SectionKey;
@@ -11,8 +11,16 @@ export interface CvSemanticIssue {
 
 export type CvValidationMode = 'parse' | 'edit';
 
+function isValidHostname(hostname: string): boolean {
+  const labels = hostname.split('.');
+  if (labels.length < 2) return false;
+  if (labels.some((label) => !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label))) return false;
+  return (labels[labels.length - 1] ?? '').length >= 2;
+}
+
 export function isValidEmail(value: string): boolean {
-  return /^[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}$/.test(value.trim());
+  const match = /^[\w.+-]+@([\w.-]+\.[A-Za-z]{2,})$/.exec(value.trim());
+  return Boolean(match && isValidHostname(match[1] ?? ''));
 }
 
 export function isValidUrl(value: string): boolean {
@@ -21,7 +29,7 @@ export function isValidUrl(value: string): boolean {
   try {
     const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`);
     return (url.protocol === 'http:' || url.protocol === 'https:') &&
-      Boolean(url.hostname.includes('.') && url.hostname.length > 3);
+      isValidHostname(url.hostname);
   } catch {
     return false;
   }
@@ -53,7 +61,27 @@ function pushDateIssues(
 ): void {
   const { section, startDate, endDate, isCurrent, entryId, mode } = args;
   const severity = mode === 'edit' ? 'error' : 'warning';
-  if (isCurrent && endDate.trim()) {
+  const start = startDate.trim();
+  const end = endDate.trim();
+  if (start && !parseDate(start)) {
+    issues.push({
+      section,
+      field: 'startDate',
+      entryId,
+      message: DATE_FORMAT_HINT,
+      severity,
+    });
+  }
+  if (end && !isPresentMarker(end) && !parseDate(end)) {
+    issues.push({
+      section,
+      field: 'endDate',
+      entryId,
+      message: DATE_FORMAT_HINT,
+      severity,
+    });
+  }
+  if (isCurrent && end) {
     issues.push({
       section,
       field: 'endDate',
@@ -63,7 +91,7 @@ function pushDateIssues(
     });
   } else {
     const rangeError = isDateRangeValid(startDate, endDate, isCurrent);
-    if (rangeError) {
+    if (rangeError && rangeError !== DATE_FORMAT_HINT) {
       issues.push({ section, field: 'endDate', entryId, message: rangeError, severity });
     }
   }

@@ -82,9 +82,13 @@ describe('isDateRangeValid', () => {
     expect(isDateRangeValid('2023', '2022')).toBe(END_BEFORE_START_MESSAGE);
   });
 
-  it('returns a format hint for unparseable values', () => {
+  it('returns a format hint for unparseable values even when the other date is empty or current', () => {
     expect(isDateRangeValid('sometime', '2024')).toBe(DATE_FORMAT_HINT);
     expect(isDateRangeValid('2023', 'next year')).toBe(DATE_FORMAT_HINT);
+    expect(isDateRangeValid('sometime', '')).toBe(DATE_FORMAT_HINT);
+    expect(isDateRangeValid('', 'next year')).toBe(DATE_FORMAT_HINT);
+    expect(isDateRangeValid('2023', 'next year', true)).toBe(DATE_FORMAT_HINT);
+    expect(isDateRangeValid('sometime', 'Present')).toBe(DATE_FORMAT_HINT);
   });
 });
 

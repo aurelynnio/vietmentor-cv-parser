@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ParsedCvSchema, createEmptyContent, validateCvContentSemantics } from '@cv/contracts';
+import { DATE_FORMAT_HINT, ParsedCvSchema, createEmptyContent, createEmptyExperience, validateCvContentSemantics } from '@cv/contracts';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { getLlmConfig, parseCvWithLlm, type LlmConfig } from '../../src/lib/parser/llm-parser';
 import { sanitizeLlmContent } from '../../src/lib/parser/sanitize';
@@ -73,26 +73,21 @@ describe('Groq structured extraction', () => {
     expect(new Headers(request?.headers).get('authorization')).toBe('Bearer test-key');
   });
 
-  it('repairs schema failures once with paths and the invalid output', async () => {
-    const outputs = ['{"contact":{}}', JSON.stringify(validParsedCv)];
-    const prompts: string[] = [];
-    const fetchImpl = asFetch(async (_input, init) => {
-      const body = JSON.parse(String(init?.body)) as { messages: Array<{ content: string }> };
-      prompts.push(body.messages[1]?.content ?? '');
-      return jsonResponse(outputs.shift() ?? '');
-    });
-    await expect(parseCvWithLlm('Original CV facts', config, { fetchImpl, sleep: async () => {} })).resolves.toEqual(validParsedCv);
-    expect(prompts).toHaveLength(2);
-    expect(prompts[1]).toContain('contact.fullName');
-    expect(prompts[1]).toContain('Prior invalid JSON output');
-    expect(prompts[1]).toContain('Original CV facts');
+  it('rejects invalid schema output without sending a repair request', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse('{"contact":{}}'));
+
+    await expect(
+      parseCvWithLlm('Original CV facts', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).rejects.toThrow('Groq output failed CV schema validation.');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('does not spend a repair attempt on unrecoverable syntax failures', async () => {
+  it('rejects invalid JSON syntax without sending a repair request', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse('not JSON'));
 
-    await expect(parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }))
-      .rejects.toMatchObject({ code: 'syntax' });
+    await expect(
+      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).rejects.toThrow('Groq returned invalid JSON.');
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
@@ -101,22 +96,63 @@ describe('Groq structured extraction', () => {
     await expect(parseCvWithLlm('CV', config, { fetchImpl })).resolves.toMatchObject({ summary: 'Kỹ sư phần mềm.' });
   });
 
-  it('retries 429 briefly and does not leak provider text', async () => {
-    let calls = 0;
-    const sleeps: number[] = [];
-    const fetchImpl = asFetch(async () => {
-      calls += 1;
-      if (calls === 1) return new Response(JSON.stringify({ error: { message: 'private body' } }), { status: 429, headers: { 'retry-after': '1' } });
-      return jsonResponse(JSON.stringify(validParsedCv));
+  it('does not retry a 429 or leak provider text', async () => {
+    const fetchImpl = vi.fn(async () =>
+      new Response(JSON.stringify({ error: { message: 'private body' } }), {
+        status: 429,
+        headers: { 'retry-after': '1' },
+      }),
+    );
+
+    await expect(
+      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).rejects.toThrow('Groq request failed (HTTP 429).');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('times out a pending provider request', async () => {
+    const fetchImpl = asFetch(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal;
+          signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+        }),
+    );
+
+    await expect(
+      parseCvWithLlm('CV', { ...config, timeoutMs: 20 }, { fetchImpl }),
+    ).rejects.toThrow('Groq request timed out.');
+  });
+
+  it('cancels a pending provider request when the client signal aborts', async () => {
+    const controller = new AbortController();
+    let started!: () => void;
+    const requestStarted = new Promise<void>((resolve) => { started = resolve; });
+    const fetchImpl = asFetch((_input, init) => new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal;
+      started();
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }));
+    const pending = parseCvWithLlm('CV', config, {
+      fetchImpl,
+      signal: controller.signal,
     });
-    await expect(parseCvWithLlm('CV', config, { fetchImpl, sleep: async (ms) => { sleeps.push(ms); } })).resolves.toBeDefined();
-    expect(calls).toBe(2);
-    expect(sleeps).toEqual([1000]);
+
+    await requestStarted;
+    controller.abort();
+    await expect(pending).rejects.toThrow('Groq request was cancelled.');
   });
 
   it('maps authentication failure to a safe error without retrying', async () => {
-    const fetchImpl = asFetch(async () => new Response(JSON.stringify({ error: { message: 'private provider response' } }), { status: 401 }));
-    await expect(parseCvWithLlm('Private CV text', config, { fetchImpl, sleep: async () => {} })).rejects.toMatchObject({ code: 'auth', message: expect.not.stringContaining('private provider response') });
+    const fetchImpl = vi.fn(async () =>
+      new Response(JSON.stringify({ error: { message: 'private provider response' } }), {
+        status: 401,
+      }),
+    );
+    await expect(
+      parseCvWithLlm('Private CV text', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).rejects.toThrow('Groq request failed (HTTP 401).');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -161,15 +197,96 @@ describe('parser orchestration and sanitation', () => {
     expect(result.content.experience.length).toBeGreaterThan(0);
   });
 
-  it('filters out ungrounded links and merges education details as a list', () => {
+  it('filters out ungrounded contact links', () => {
     const parsed = normalizeLlmContent({ ...validParsedCv, contact: { ...validParsedCv.contact, links: [{ label: 'Website', url: 'body.example.com' }] }, education: [
       { institution: 'Example University', degree: 'BSc', fieldOfStudy: 'CS', location: null, startDate: '2020', endDate: '2022', isCurrent: false, gpa: null, details: ['Thesis'] },
       { institution: 'Example University', degree: null, fieldOfStudy: null, location: null, startDate: null, endDate: null, isCurrent: false, gpa: null, details: ['Honors'] },
     ] });
     const safe = sanitizeLlmContent(parsed, 'Jane Doe\nEmail: jane@example.com\nExperience\nUsed body.example.com in a project.');
     expect(safe.contact.links).toEqual([]);
-    expect(safe.education).toHaveLength(1);
-    expect(safe.education[0]?.details).toEqual(['Thesis', 'Honors']);
+    expect(safe.education).toHaveLength(2);
+    expect(safe.education.map((entry) => entry.details)).toEqual([['Thesis'], ['Honors']]);
+  });
+
+  it('reports invalid date formats for each field even when the other date is empty or current', () => {
+    const content = createEmptyContent();
+    content.experience = [
+      { ...createEmptyExperience(), id: 'exp-1', startDate: 'sometime', endDate: '', isCurrent: false },
+      { ...createEmptyExperience(), id: 'exp-2', startDate: 'Jan 2023', endDate: 'next year', isCurrent: false },
+      { ...createEmptyExperience(), id: 'exp-3', startDate: 'Jan 2023', endDate: 'next year', isCurrent: true },
+      { ...createEmptyExperience(), id: 'exp-4', startDate: '', endDate: 'next year', isCurrent: false },
+      { ...createEmptyExperience(), id: 'exp-5', startDate: 'Jan 2023', endDate: 'Present', isCurrent: false },
+    ];
+
+    const parseIssues = validateCvContentSemantics(content, 'parse');
+    expect(parseIssues).toContainEqual({
+      section: 'experience',
+      field: 'startDate',
+      entryId: 'exp-1',
+      message: DATE_FORMAT_HINT,
+      severity: 'warning',
+    });
+    expect(parseIssues).toContainEqual({
+      section: 'experience',
+      field: 'endDate',
+      entryId: 'exp-2',
+      message: DATE_FORMAT_HINT,
+      severity: 'warning',
+    });
+    expect(parseIssues).toContainEqual({
+      section: 'experience',
+      field: 'endDate',
+      entryId: 'exp-3',
+      message: DATE_FORMAT_HINT,
+      severity: 'warning',
+    });
+    expect(parseIssues).toContainEqual({
+      section: 'experience',
+      field: 'endDate',
+      entryId: 'exp-4',
+      message: DATE_FORMAT_HINT,
+      severity: 'warning',
+    });
+    expect(parseIssues.some((issue) => issue.entryId === 'exp-5')).toBe(false);
+
+    const editIssues = validateCvContentSemantics(content, 'edit');
+    expect(editIssues).toContainEqual({
+      section: 'experience',
+      field: 'startDate',
+      entryId: 'exp-1',
+      message: DATE_FORMAT_HINT,
+      severity: 'error',
+    });
+    expect(editIssues.some((issue) => issue.entryId === 'exp-5')).toBe(false);
+
+    const future = createEmptyContent();
+    future.experience = [
+      { ...createEmptyExperience(), id: 'future-1', startDate: '2099', endDate: '', isCurrent: false },
+    ];
+    const futureIssues = validateCvContentSemantics(future, 'edit');
+    expect(futureIssues.find((issue) => issue.entryId === 'future-1' && issue.field === 'dateRange' && issue.message.includes('far in the future'))).toMatchObject({
+      severity: 'warning',
+    });
+    expect(futureIssues.some((issue) => issue.severity === 'error')).toBe(false);
+  });
+
+  it('does not report missing contact details when headline, location, or other details exist', async () => {
+    const cases = [
+      { text: 'Kỹ sư phần mềm', verify: (contact: Awaited<ReturnType<typeof parseCvText>>['content']['contact']) => expect(contact.headline).toBe('Kỹ sư phần mềm') },
+      { text: 'TP. Hồ Chí Minh, Việt Nam', verify: (contact: Awaited<ReturnType<typeof parseCvText>>['content']['contact']) => expect(contact.location).toBe('TP. Hồ Chí Minh, Việt Nam') },
+      { text: 'Telegram: @janedoe', verify: (contact: Awaited<ReturnType<typeof parseCvText>>['content']['contact']) => expect(contact.otherDetails).toEqual(['Telegram: @janedoe']) },
+    ];
+
+    for (const { text, verify } of cases) {
+      const result = await parseCvText(text, {});
+      expect(result.content.contact.fullName).toBe('');
+      expect(result.content.contact.email).toBe('');
+      expect(result.content.contact.phone).toBe('');
+      expect(result.content.contact.links).toEqual([]);
+      verify(result.content.contact);
+      const contactReview = result.sectionReview.find((flag) => flag.section === 'contact');
+      expect(contactReview?.reasons, text).not.toContain('No contact details were identified.');
+    }
   });
 });
 

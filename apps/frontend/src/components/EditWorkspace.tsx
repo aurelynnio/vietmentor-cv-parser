@@ -100,12 +100,16 @@ export function EditWorkspace({
   }, [content, getValues, reset]);
 
   useEffect(() => {
-    const nextSnapshot = JSON.stringify(watchedContent);
+    // Read the latest form values instead of the render snapshot: when the
+    // reset effect above runs in this same commit, the snapshot is stale and
+    // would otherwise emit the previous content back to the parent.
+    const latest = getValues();
+    const nextSnapshot = JSON.stringify(latest);
     if (nextSnapshot === lastEmittedSnapshot.current) return;
 
     lastEmittedSnapshot.current = nextSnapshot;
-    onContentChangeRef.current(watchedContent);
-  }, [watchedContent]);
+    onContentChangeRef.current(latest);
+  }, [watchedContent, getValues]);
 
   const renderEditor = () => {
     switch (activeSection) {

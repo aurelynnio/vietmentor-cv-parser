@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyContent } from '@cv/contracts';
+import {
+  DATE_FORMAT_HINT,
+  createEmptyContent,
+  createEmptyEducation,
+  createEmptyExperience,
+  createEmptyProject,
+} from '@cv/contracts';
 import { cvEditorSchema } from '@/lib/schema';
 
 describe('cvEditorSchema', () => {
@@ -28,5 +34,61 @@ describe('cvEditorSchema', () => {
     expect(paths).toContain('education.0.endDate');
     expect(paths).toContain('projects.0.url');
     expect(paths).toContain('projects.0.endDate');
+  });
+
+  it('reports invalid startDate and endDate independently at each editor field', () => {
+    const content = createEmptyContent();
+    content.experience = [
+      { ...createEmptyExperience(), id: 'experience-1', startDate: 'sometime' },
+      { ...createEmptyExperience(), id: 'experience-2', startDate: '2023', endDate: 'next year', isCurrent: true },
+    ];
+    content.education = [
+      { ...createEmptyEducation(), id: 'education-1', startDate: 'sometime', endDate: '' },
+    ];
+    content.projects = [
+      { ...createEmptyProject(), id: 'project-1', startDate: '2024', endDate: 'next year' },
+    ];
+
+    const result = cvEditorSchema.safeParse(content);
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    const issues = result.error.issues;
+    const paths = issues.map((issue) => issue.path.join('.'));
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'experience.0.startDate',
+        'experience.1.endDate',
+        'education.0.startDate',
+        'projects.0.endDate',
+      ]),
+    );
+    const formatHintPaths = issues
+      .filter((issue) => issue.message === DATE_FORMAT_HINT)
+      .map((issue) => issue.path.join('.'));
+    expect(formatHintPaths).toEqual(
+      expect.arrayContaining([
+        'experience.0.startDate',
+        'experience.1.endDate',
+        'education.0.startDate',
+        'projects.0.endDate',
+      ]),
+    );
+  });
+
+  it('does not surface edit-mode warnings as hidden field errors', () => {
+    const content = createEmptyContent();
+    content.experience = [
+      {
+        id: 'experience-1',
+        role: '',
+        company: '',
+        location: '',
+        startDate: '2099',
+        endDate: '',
+        isCurrent: false,
+        highlights: [],
+      },
+    ];
+    expect(cvEditorSchema.safeParse(content).success).toBe(true);
   });
 });

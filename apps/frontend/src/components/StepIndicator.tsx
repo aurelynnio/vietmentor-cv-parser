@@ -32,8 +32,8 @@ export function StepIndicator({
         {STEPS.map((step, index) => {
           const isCurrent = step.id === currentStep;
           const isCompleted = index < currentIndex;
-          const isEnabled =
-            step.id === 'upload' ? !hasData : hasData;
+          // Upload stays reachable with a parsed CV; it opens the replace confirmation.
+          const isEnabled = step.id === 'upload' || hasData;
           const isDisabled = !isEnabled && !isCurrent;
 
           const stateClasses = isCurrent

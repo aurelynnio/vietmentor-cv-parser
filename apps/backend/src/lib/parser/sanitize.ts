@@ -1,5 +1,5 @@
-import type { CVContent, EducationItem } from '@cv/contracts';
-import { createId } from '@cv/contracts';
+import type { CVContent } from '@cv/contracts';
+import { createId, isValidEmail } from '@cv/contracts';
 import {
   compactText,
   extractContactZone,
@@ -41,6 +41,11 @@ const PLACEHOLDER_VALUES = new Set([
   'diachi',
 ]);
 
+/**
+ * Kiểm tra giá trị có phải placeholder thường gặp trong mẫu CV hay không.
+ * @param value - Giá trị cần kiểm tra.
+ * @returns true nếu là placeholder hoặc rỗng.
+ */
 export function isPlaceholderValue(value: string): boolean {
   const trimmed = value.trim();
   if (!trimmed) return true;
@@ -50,6 +55,13 @@ export function isPlaceholderValue(value: string): boolean {
   return !compact || PLACEHOLDER_VALUES.has(compact);
 }
 
+/**
+ * Kiểm tra tên và địa chỉ có xuất hiện trên cùng một dòng.
+ * @param fullName - Tên trích xuất.
+ * @param location - Địa chỉ trích xuất.
+ * @param rawText - Văn bản CV gốc.
+ * @returns `true` nếu có một dòng chứa cả hai.
+ */
 function isLocationDerivedName(
   fullName: string,
   location: string,
@@ -68,6 +80,12 @@ function isLocationDerivedName(
     });
 }
 
+/**
+ * Giữ lại liên kết nếu liên kết xuất hiện trong vùng contact.
+ * @param value - URL cần kiểm tra.
+ * @param zoneCompact - Vùng contact dạng rút gọn.
+ * @returns URL hợp lệ hoặc chuỗi rỗng.
+ */
 function sanitizeLinks(value: string, zoneCompact: string): string {
   const trimmed = value.trim();
   if (!trimmed) return '';
@@ -77,53 +95,12 @@ function sanitizeLinks(value: string, zoneCompact: string): string {
   return zoneCompact.includes(compact) ? trimmed : '';
 }
 
-function isValidEmail(value: string): boolean {
-  return /^[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}$/.test(value.trim());
-}
-
-function mergeEducationEntries(education: EducationItem[]): EducationItem[] {
-  const groups = new Map<string, EducationItem[]>();
-  for (const entry of education) {
-    const key = compactText(entry.institution);
-    if (!key) continue;
-    const list = groups.get(key) ?? [];
-    list.push(entry);
-    groups.set(key, list);
-  }
-
-  const mergedKeys = new Set<string>();
-  const result: EducationItem[] = [];
-  for (const entry of education) {
-    const key = compactText(entry.institution);
-    if (!key) {
-      result.push(entry);
-      continue;
-    }
-    const group = groups.get(key) ?? [entry];
-    if (group.length <= 1 || !group.some((item) => !item.degree.trim())) {
-      result.push(entry);
-      continue;
-    }
-    if (mergedKeys.has(key)) continue;
-    mergedKeys.add(key);
-
-    const base = group.find((item) => item.degree.trim()) ?? group[0];
-    const details = [...new Set(group.flatMap((item) => item.details).map((detail) => detail.trim()).filter(Boolean))];
-    result.push({
-      ...base,
-      startDate: group.find((item) => item.startDate.trim())?.startDate ?? base.startDate,
-      endDate: group.find((item) => item.endDate.trim())?.endDate ?? base.endDate,
-      gpa: group.find((item) => item.gpa.trim())?.gpa ?? base.gpa,
-      details,
-    });
-  }
-  return result;
-}
-
 /**
- * Cleans LLM output using the raw CV text: removes template placeholders,
- * URLs copied from project bodies, address-derived names, and junk contact
- * details. Also collapses semester-level education rows into one entry.
+ * Đối chiếu thông tin liên hệ với CV gốc.
+ * @param content - Nội dung đã chuẩn hóa từ LLM.
+ * @param rawText - Văn bản CV gốc.
+ * @param annotatedLinks - Liên kết lấy từ chú thích PDF.
+ * @returns Nội dung CV đã làm sạch.
  */
 export function sanitizeLlmContent(
   content: CVContent,
@@ -211,6 +188,5 @@ export function sanitizeLlmContent(
       links,
       otherDetails,
     },
-    education: mergeEducationEntries(content.education),
   };
 }

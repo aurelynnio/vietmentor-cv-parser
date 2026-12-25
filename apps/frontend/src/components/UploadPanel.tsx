@@ -29,17 +29,30 @@ import {
   parseSuccessResponseSchema,
 } from '@/lib/api-response-schema';
 
-type ParseStage = 'idle' | 'validating' | 'connecting' | 'processing';
+type ParseStage = 'idle' | 'validating' | 'processing';
 
 const STAGES: Array<{ id: Exclude<ParseStage, 'idle'>; label: string }> = [
   { id: 'validating', label: 'Validating PDF…' },
-  { id: 'connecting', label: 'Connecting to the backend…' },
   { id: 'processing', label: 'Uploading the PDF and waiting for analysis…' },
 ];
 
 type ParseResponse =
   | { ok: true; data: CVData }
   | { ok: false; message: string };
+
+const BACKEND_TIMEOUT_MESSAGE =
+  'The backend took too long to respond. It may be waking from idle; wait a moment before trying again.';
+const BACKEND_UNREACHABLE_MESSAGE =
+  'Could not reach the backend. It may be waking from idle; check your connection and try again.';
+
+function isTimeoutError(cause: unknown): boolean {
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    'name' in cause &&
+    (cause.name === 'TimeoutError' || cause.name === 'AbortError')
+  );
+}
 
 function rejectionMessage(rejection: FileRejection): string {
   const codes = rejection.errors.map((error) => error.code);
@@ -70,7 +83,10 @@ async function readParseResponse(response: Response): Promise<ParseResponse> {
       if (parsedError.success && parsedError.data.error.message.trim()) {
         return { ok: false, message: parsedError.data.error.message };
       }
-    } catch {
+    } catch (cause) {
+      if (isTimeoutError(cause)) {
+        return { ok: false, message: BACKEND_TIMEOUT_MESSAGE };
+      }
       // Fall through to the status-based messages below.
     }
   }
@@ -129,9 +145,7 @@ export function UploadPanel({
     const formData = new FormData();
     formData.append('file', file);
 
-    setStage('connecting');
-    await warmBackendApi();
-
+    void warmBackendApi();
     setStage('processing');
     let response: Response;
     try {
@@ -142,15 +156,22 @@ export function UploadPanel({
       });
     } catch (cause) {
       setStage('idle');
-      const timedOut = cause instanceof Error &&
-        (cause.name === 'TimeoutError' || cause.name === 'AbortError');
-      setError(timedOut
-        ? 'The backend took too long to respond. It may be waking from idle; wait a moment before trying again.'
-        : 'Could not reach the backend. It may be waking from idle; check your connection and try again.');
+      setError(isTimeoutError(cause) ? BACKEND_TIMEOUT_MESSAGE : BACKEND_UNREACHABLE_MESSAGE);
       return;
     }
 
-    const result = await readParseResponse(response);
+    let result: ParseResponse;
+    try {
+      result = await readParseResponse(response);
+    } catch (cause) {
+      setStage('idle');
+      setError(
+        isTimeoutError(cause)
+          ? BACKEND_TIMEOUT_MESSAGE
+          : `The server returned an unexpected response (HTTP ${response.status}). Please try again.`,
+      );
+      return;
+    }
 
     if (!result.ok) {
       setStage('idle');
@@ -222,6 +243,7 @@ export function UploadPanel({
         <button
           {...getRootProps({
             type: 'button',
+            role: 'button',
             'aria-describedby': 'upload-file-note',
             className: `upload-dropzone flex min-h-[270px] w-full flex-col items-center justify-center gap-3 rounded-2xl px-4 py-8 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[300px] ${
               isDragActive ? 'is-dragging' : ''
