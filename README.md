@@ -1,8 +1,8 @@
 # CV Studio
 
-> CI badge: add the repository slug after publishing.
->
-> Live application: add the deployed URL after deployment.
+[![CI](https://github.com/aurelynnio/vietmentor-cv-parser/actions/workflows/ci.yml/badge.svg)](https://github.com/aurelynnio/vietmentor-cv-parser/actions/workflows/ci.yml)
+
+> Live application: https://vietmentor-cv-parser.vercel.app
 >
 > Demo video: add the walkthrough link before submission.
 
@@ -110,11 +110,11 @@ The backend fixtures include English one-column, Vietnamese one-column, Vietname
 
 The upload-and-parse API flow is covered by `apps/backend/tests/integration/parse-route.test.ts`. Browser `localStorage` save/load and corrupted-draft recovery are covered by `apps/frontend/tests/unit/storage.test.ts`.
 
-The GitHub Actions workflow runs install, lint, typecheck, unit tests, integration tests, production build, and browser E2E on pushes and pull requests. After publishing the repository, enable the `Monorepo checks` status as a required branch-protection check. That GitHub setting is manual.
+The GitHub Actions workflow runs install, lint, typecheck, unit tests, integration tests, production build, and browser E2E on pushes and pull requests. The `Monorepo checks` status is enabled as a required branch-protection check on `main` (with administrator enforcement), so a failing check blocks merging.
 
 ## Vercel and Render deployment preparation
 
-These settings are prepared for the repository; no Vercel or Render deployment has been performed from this workspace.
+The frontend is deployed on Vercel (Root Directory `apps/frontend`, production branch `main`) and the Express API on Render; `NEXT_PUBLIC_API_URL` on Vercel and `FRONTEND_URLS` on Render are configured in the host dashboards. The settings below document how they were set up.
 
 ### Vercel — Next.js frontend
 
@@ -149,10 +149,7 @@ CVs with no selectable text are rejected; there is no OCR. The parser does not p
 
 ## Submission work still requiring real project details
 
-- Publish the repository, then add its actual CI badge URL.
-- Create the Vercel frontend and Render backend services using the exact settings above; then set the real Render origin as `NEXT_PUBLIC_API_URL` on Vercel and the real Vercel origins in Render's `FRONTEND_URLS`.
-- Add `GROQ_API_KEY` and `GROQ_MODEL` only in Render settings. Do not copy the local `.env` file to the repository.
-- Test near-5 MiB uploads, oversized files, incorrect file types, scanned PDFs, and a cold-start parse using the deployed frontend/backend URLs before adding those URLs here.
-- Enable branch protection and required CI checks in GitHub.
-- Record and add the real demo video.
+- Record and add the real demo video (the Live application link and CI badge above are already in place).
+- Test near-5 MiB uploads, oversized files, incorrect file types, scanned PDFs, and a cold-start parse using the deployed frontend/backend URLs.
+- Rotate the Groq API key if it was ever shared outside the host secret settings; keys live only in Render/GitHub secrets, never in the repository.
 - Test against VietMentor's private sample CVs if they are provided; this repo only tests its anonymized fixtures.
