@@ -41,6 +41,20 @@ type ParseResponse =
   | { ok: true; data: CVData }
   | { ok: false; message: string };
 
+const BACKEND_TIMEOUT_MESSAGE =
+  'The backend took too long to respond. It may be waking from idle; wait a moment before trying again.';
+const BACKEND_UNREACHABLE_MESSAGE =
+  'Could not reach the backend. It may be waking from idle; check your connection and try again.';
+
+function isTimeoutError(cause: unknown): boolean {
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    'name' in cause &&
+    (cause.name === 'TimeoutError' || cause.name === 'AbortError')
+  );
+}
+
 function rejectionMessage(rejection: FileRejection): string {
   const codes = rejection.errors.map((error) => error.code);
   if (codes.includes('too-many-files')) return 'Please upload one PDF file at a time.';
@@ -70,7 +84,10 @@ async function readParseResponse(response: Response): Promise<ParseResponse> {
       if (parsedError.success && parsedError.data.error.message.trim()) {
         return { ok: false, message: parsedError.data.error.message };
       }
-    } catch {
+    } catch (cause) {
+      if (isTimeoutError(cause)) {
+        return { ok: false, message: BACKEND_TIMEOUT_MESSAGE };
+      }
       // Fall through to the status-based messages below.
     }
   }
@@ -129,9 +146,7 @@ export function UploadPanel({
     const formData = new FormData();
     formData.append('file', file);
 
-    setStage('connecting');
-    await warmBackendApi();
-
+    void warmBackendApi();
     setStage('processing');
     let response: Response;
     try {
@@ -142,15 +157,22 @@ export function UploadPanel({
       });
     } catch (cause) {
       setStage('idle');
-      const timedOut = cause instanceof Error &&
-        (cause.name === 'TimeoutError' || cause.name === 'AbortError');
-      setError(timedOut
-        ? 'The backend took too long to respond. It may be waking from idle; wait a moment before trying again.'
-        : 'Could not reach the backend. It may be waking from idle; check your connection and try again.');
+      setError(isTimeoutError(cause) ? BACKEND_TIMEOUT_MESSAGE : BACKEND_UNREACHABLE_MESSAGE);
       return;
     }
 
-    const result = await readParseResponse(response);
+    let result: ParseResponse;
+    try {
+      result = await readParseResponse(response);
+    } catch (cause) {
+      setStage('idle');
+      setError(
+        isTimeoutError(cause)
+          ? BACKEND_TIMEOUT_MESSAGE
+          : `The server returned an unexpected response (HTTP ${response.status}). Please try again.`,
+      );
+      return;
+    }
 
     if (!result.ok) {
       setStage('idle');
