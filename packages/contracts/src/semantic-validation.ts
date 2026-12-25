@@ -1,5 +1,5 @@
 import type { CVContent, SectionKey } from './index';
-import { isDateRangeValid, parseDate } from './date-utils';
+import { DATE_FORMAT_HINT, isDateRangeValid, isPresentMarker, parseDate } from './date-utils';
 
 export interface CvSemanticIssue {
   section: SectionKey;
@@ -61,7 +61,27 @@ function pushDateIssues(
 ): void {
   const { section, startDate, endDate, isCurrent, entryId, mode } = args;
   const severity = mode === 'edit' ? 'error' : 'warning';
-  if (isCurrent && endDate.trim()) {
+  const start = startDate.trim();
+  const end = endDate.trim();
+  if (start && !parseDate(start)) {
+    issues.push({
+      section,
+      field: 'startDate',
+      entryId,
+      message: DATE_FORMAT_HINT,
+      severity,
+    });
+  }
+  if (end && !isPresentMarker(end) && !parseDate(end)) {
+    issues.push({
+      section,
+      field: 'endDate',
+      entryId,
+      message: DATE_FORMAT_HINT,
+      severity,
+    });
+  }
+  if (isCurrent && end) {
     issues.push({
       section,
       field: 'endDate',
@@ -71,7 +91,7 @@ function pushDateIssues(
     });
   } else {
     const rangeError = isDateRangeValid(startDate, endDate, isCurrent);
-    if (rangeError) {
+    if (rangeError && rangeError !== DATE_FORMAT_HINT) {
       issues.push({ section, field: 'endDate', entryId, message: rangeError, severity });
     }
   }

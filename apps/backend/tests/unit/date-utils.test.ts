@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DATE_FORMAT_HINT } from '@cv/contracts';
 import { findDateRanges, isDateRangeValid, isPresentMarker, parseDate } from '../../src/lib/date-utils';
 
 describe('CV date parsing', () => {
@@ -32,5 +33,13 @@ describe('CV date parsing', () => {
       start: '09/2023',
       end: '02/2024',
     });
+  });
+
+  it('validates each date format even when the other date is empty, current, or Present', () => {
+    expect(isDateRangeValid('sometime', '')).toBe(DATE_FORMAT_HINT);
+    expect(isDateRangeValid('', 'next year')).toBe(DATE_FORMAT_HINT);
+    expect(isDateRangeValid('sometime', 'Present')).toBe(DATE_FORMAT_HINT);
+    expect(isDateRangeValid('2023', 'next year', true)).toBe(DATE_FORMAT_HINT);
+    expect(isDateRangeValid('2023', 'Hiện tại')).toBeNull();
   });
 });

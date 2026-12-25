@@ -45,6 +45,7 @@ export function EducationEditor() {
         const item = value[index];
         if (!item) return null;
 
+        const startDateError = errors.education?.[index]?.startDate?.message;
         const dateError = errors.education?.[index]?.endDate?.message;
         const endDateRegistration = register(`education.${index}.endDate` as const);
         const label = item.institution.trim() || 'education entry';
@@ -97,6 +98,7 @@ export function EducationEditor() {
                 id={`education-${item.id}-start`}
                 label="Start date"
                 placeholder="e.g. 2016"
+                error={startDateError}
                 {...register(`education.${index}.startDate` as const)}
               />
               <TextField

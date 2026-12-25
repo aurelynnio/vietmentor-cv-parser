@@ -49,6 +49,7 @@ export function ExperienceEditor() {
         const item = value[index];
         if (!item) return null;
 
+        const startDateError = errors.experience?.[index]?.startDate?.message;
         const dateError = errors.experience?.[index]?.endDate?.message;
         const label = item.role.trim() || 'experience entry';
         const endDateRegistration = register(
@@ -113,6 +114,7 @@ export function ExperienceEditor() {
                 id={`experience-${item.id}-start`}
                 label="Start date"
                 placeholder="e.g. 03/2023, Jan 2023, or 2023"
+                error={startDateError}
                 {...register(`experience.${index}.startDate` as const)}
               />
               <TextField
