@@ -7,18 +7,14 @@ import { Button, IconButton, TextField } from '@/components/ui/Fields';
 import { createEmptySkillGroup, type CVContent } from '@cv/contracts';
 
 export function SkillsEditor() {
-  const { control, getValues, register, setValue } =
-    useFormContext<CVContent>();
+  const { control, getValues, register, setValue } = useFormContext<CVContent>();
   const { append, fields, remove } = useFieldArray({
     control,
     name: 'skills',
   });
   const value = useWatch({ control, name: 'skills' }) ?? [];
 
-  const updateItems = (
-    groupIndex: number,
-    update: (current: string[]) => string[],
-  ) => {
+  const updateItems = (groupIndex: number, update: (current: string[]) => string[]) => {
     const name = `skills.${groupIndex}.items` as const;
     setValue(name, update(getValues(name)), { shouldDirty: true });
   };
@@ -47,13 +43,9 @@ export function SkillsEditor() {
         const group = value[groupIndex];
         if (!group) return null;
 
-        const groupLabel =
-          group.category.trim() || `group ${groupIndex + 1}`;
+        const groupLabel = group.category.trim() || `group ${groupIndex + 1}`;
         return (
-          <article
-            key={field.id}
-            className="rounded-lg border border-slate-300 bg-slate-50 p-4"
-          >
+          <article key={field.id} className="rounded-lg border border-slate-300 bg-slate-50 p-4">
             <div className="mb-3 flex items-end gap-2">
               <TextField
                 id={`skill-group-${group.id}-category`}
@@ -73,16 +65,11 @@ export function SkillsEditor() {
             </div>
 
             {group.items.length === 0 ? (
-              <p className="text-sm text-slate-600">
-                No skills in this group yet.
-              </p>
+              <p className="text-sm text-slate-600">No skills in this group yet.</p>
             ) : (
               <div className="space-y-2">
                 {group.items.map((item, itemIndex) => (
-                  <div
-                    key={`${group.id}-${itemIndex}`}
-                    className="flex items-start gap-2"
-                  >
+                  <div key={`${group.id}-${itemIndex}`} className="flex items-start gap-2">
                     <TextField
                       id={`skill-group-${group.id}-item-${itemIndex}`}
                       label={`Skill ${itemIndex + 1} in ${groupLabel}`}
@@ -91,9 +78,7 @@ export function SkillsEditor() {
                       onChange={(event) =>
                         updateItems(groupIndex, (items) =>
                           items.map((current, currentIndex) =>
-                            currentIndex === itemIndex
-                              ? event.target.value
-                              : current,
+                            currentIndex === itemIndex ? event.target.value : current,
                           ),
                         )
                       }
@@ -105,9 +90,7 @@ export function SkillsEditor() {
                       label={`Remove skill ${item.trim() || itemIndex + 1} from ${groupLabel}`}
                       onClick={() =>
                         updateItems(groupIndex, (items) =>
-                          items.filter(
-                            (_, currentIndex) => currentIndex !== itemIndex,
-                          ),
+                          items.filter((_, currentIndex) => currentIndex !== itemIndex),
                         )
                       }
                     >

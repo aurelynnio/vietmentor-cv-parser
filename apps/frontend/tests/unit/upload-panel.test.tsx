@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyContent } from '@cv/contracts';
 import { UploadPanel } from '@/components/UploadPanel';
@@ -49,9 +42,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://cv-api.example.com');
   warmBackendApiMock.mockReset();
-  warmBackendApiMock.mockImplementation(
-    () => new Promise<boolean>(() => {}),
-  );
+  warmBackendApiMock.mockImplementation(() => new Promise<boolean>(() => {}));
 });
 
 afterEach(() => {
@@ -96,9 +87,7 @@ describe('UploadPanel parse flow', () => {
     });
     expect(warmBackendApiMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
-      'https://cv-api.example.com/api/parse',
-    );
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('https://cv-api.example.com/api/parse');
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
   });
 
@@ -131,10 +120,7 @@ describe('UploadPanel parse flow', () => {
       status: 200,
       json: vi.fn().mockRejectedValue(timeoutError),
     } as unknown as Response;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn<typeof fetch>().mockResolvedValue(response),
-    );
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(response));
 
     const { container } = render(<UploadPanel onParsed={onParsed} />);
     selectPdf(container);
@@ -143,19 +129,14 @@ describe('UploadPanel parse flow', () => {
       expect(screen.getByText(/took too long to respond/i)).toBeTruthy();
     });
     expect(onParsed).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole('list', { name: 'Parsing progress' }),
-    ).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Parsing progress' })).toBeNull();
   });
 
   it('maps a fetch timeout to the timeout message and returns to idle', async () => {
     const onParsed = vi.fn();
     const timeoutError = new Error('The operation timed out');
     timeoutError.name = 'TimeoutError';
-    vi.stubGlobal(
-      'fetch',
-      vi.fn<typeof fetch>().mockRejectedValue(timeoutError),
-    );
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(timeoutError));
 
     const { container } = render(<UploadPanel onParsed={onParsed} />);
     selectPdf(container);
@@ -164,8 +145,9 @@ describe('UploadPanel parse flow', () => {
       expect(screen.getByText(/took too long to respond/i)).toBeTruthy();
     });
     expect(onParsed).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('button', { name: /drop your cv here/i }),
-    ).toHaveProperty('disabled', false);
+    expect(screen.getByRole('button', { name: /drop your cv here/i })).toHaveProperty(
+      'disabled',
+      false,
+    );
   });
 });

@@ -12,28 +12,21 @@ import { ProjectsEditor } from '@/components/editors/ProjectsEditor';
 import { SkillsEditor } from '@/components/editors/SkillsEditor';
 import { SummaryEditor } from '@/components/editors/SummaryEditor';
 import { SectionNav } from '@/components/SectionNav';
-import {
-  StatusIndicator,
-  type SaveStatus,
-} from '@/components/StatusIndicator';
+import { StatusIndicator, type SaveStatus } from '@/components/StatusIndicator';
 import { Button } from '@/components/ui/Fields';
 import { SECTION_LABELS } from '@/lib/constants';
 import type { CVContent, CVData, SectionKey } from '@cv/contracts';
 import { cvEditorSchema } from '@/lib/schema';
 
 const SECTION_DESCRIPTIONS: Record<SectionKey, string> = {
-  contact:
-    'How recruiters reach you. Empty fields are simply left out of the exported PDF.',
-  summary:
-    'A short pitch for the top of your CV. Keep it focused on strengths and intent.',
-  experience:
-    'Your roles, dates, and achievements. Reorder entries with the arrow buttons.',
+  contact: 'How recruiters reach you. Empty fields are simply left out of the exported PDF.',
+  summary: 'A short pitch for the top of your CV. Keep it focused on strengths and intent.',
+  experience: 'Your roles, dates, and achievements. Reorder entries with the arrow buttons.',
   education:
     'Degrees, institutions, dates, GPA, and relevant details such as coursework or thesis topics.',
   skills:
     'Group skills by category so recruiters can scan them quickly. Use Add skill for each item.',
-  projects:
-    'Personal, academic, or open-source work with links, tech stack, and highlights.',
+  projects: 'Personal, academic, or open-source work with links, tech stack, and highlights.',
   additional: 'Certifications, languages, awards, publications, and other sections from your CV.',
 };
 
@@ -90,10 +83,7 @@ export function EditWorkspace({
   useEffect(() => {
     const incomingSnapshot = JSON.stringify(content);
     const currentSnapshot = JSON.stringify(getValues());
-    if (
-      incomingSnapshot !== currentSnapshot &&
-      incomingSnapshot !== lastEmittedSnapshot.current
-    ) {
+    if (incomingSnapshot !== currentSnapshot && incomingSnapshot !== lastEmittedSnapshot.current) {
       lastEmittedSnapshot.current = incomingSnapshot;
       reset(content);
     }
@@ -129,9 +119,7 @@ export function EditWorkspace({
         return (
           <SummaryEditor
             value={watchedContent.summary}
-            onChange={(summary) =>
-              form.setValue('summary', summary, { shouldDirty: true })
-            }
+            onChange={(summary) => form.setValue('summary', summary, { shouldDirty: true })}
           />
         );
       case 'experience':
@@ -159,11 +147,7 @@ export function EditWorkspace({
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <StatusIndicator status={saveStatus} savedAt={savedAt} />
-            <Button
-              variant="secondary"
-              onClick={onUploadNew}
-              className="w-full sm:w-auto"
-            >
+            <Button variant="secondary" onClick={onUploadNew} className="w-full sm:w-auto">
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Upload new CV
             </Button>

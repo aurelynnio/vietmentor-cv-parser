@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DATE_FORMAT_HINT } from '@cv/contracts';
-import { findDateRanges, isDateRangeValid, isPresentMarker, parseDate } from '../../src/lib/date-utils';
+import {
+  findDateRanges,
+  isDateRangeValid,
+  isPresentMarker,
+  parseDate,
+} from '../../src/lib/date-utils';
 
 describe('CV date parsing', () => {
   it.each([

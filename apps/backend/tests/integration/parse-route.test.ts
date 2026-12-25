@@ -6,10 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
 import { parseRateLimit } from '../../src/middleware/parse-rate-limit';
 import { MAX_FILE_SIZE } from '@cv/contracts';
-import {
-  LLM_FALLBACK_WARNING,
-  LLM_PARTIAL_WARNING,
-} from '../../src/lib/parser/index';
+import { LLM_FALLBACK_WARNING, LLM_PARTIAL_WARNING } from '../../src/lib/parser/index';
 
 const fixturesDir = path.join(process.cwd(), 'tests', 'fixtures');
 const originalEnv = { ...process.env };
@@ -34,23 +31,15 @@ function makeRequest(file?: PdfUpload) {
   });
 }
 
-function pdfFile(
-  name: string,
-  bytes: Uint8Array,
-  type = 'application/pdf',
-): PdfUpload {
+function pdfFile(name: string, bytes: Uint8Array, type = 'application/pdf'): PdfUpload {
   return { name, bytes, type };
 }
 
-async function send(
-  pendingRequest: ReturnType<typeof makeRequest>,
-) {
+async function send(pendingRequest: ReturnType<typeof makeRequest>) {
   return await pendingRequest;
 }
 
-async function readJson(response: {
-  body: unknown;
-}): Promise<Record<string, unknown>> {
+async function readJson(response: { body: unknown }): Promise<Record<string, unknown>> {
   return response.body as Record<string, unknown>;
 }
 
@@ -73,7 +62,9 @@ afterEach(() => {
 
 describe('POST /api/parse integration', () => {
   it('uploads, extracts, and returns parsed CV data for the English fixture', async () => {
-    const providerFetch = vi.fn<typeof fetch>().mockRejectedValue(new Error('Unexpected provider request'));
+    const providerFetch = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new Error('Unexpected provider request'));
     vi.stubGlobal('fetch', providerFetch);
     const response = await send(
       makeRequest(pdfFile('sample-cv-en.pdf', readFixture('sample-cv-en.pdf'))),
@@ -131,11 +122,7 @@ describe('POST /api/parse integration', () => {
   it('accepts a browser PDF MIME fallback after validating its signature', async () => {
     const response = await send(
       makeRequest(
-        pdfFile(
-          'sample-cv-en.PDF',
-          readFixture('sample-cv-en.pdf'),
-          'application/octet-stream',
-        ),
+        pdfFile('sample-cv-en.PDF', readFixture('sample-cv-en.pdf'), 'application/octet-stream'),
       ),
     );
 
@@ -169,9 +156,7 @@ describe('POST /api/parse integration', () => {
 
   it('imports the Vietnamese two-column fixture with its key sections', async () => {
     const response = await send(
-      makeRequest(
-        pdfFile('sample-cv-messy.pdf', readFixture('sample-cv-messy.pdf')),
-      ),
+      makeRequest(pdfFile('sample-cv-messy.pdf', readFixture('sample-cv-messy.pdf'))),
     );
     expect(response.status).toBe(200);
     const json = await readJson(response);
@@ -188,10 +173,10 @@ describe('POST /api/parse integration', () => {
       role: 'Senior Frontend Developer',
       company: 'VNG Cloud',
     });
-    expect(data.education[0].institution).toBe(
-      'Đại học Công nghệ - Đại học Quốc gia Hà Nội',
+    expect(data.education[0].institution).toBe('Đại học Công nghệ - Đại học Quốc gia Hà Nội');
+    expect(data.additionalSections.flatMap((section) => section.items)).toContain(
+      'IELTS 7.0 (2021)',
     );
-    expect(data.additionalSections.flatMap((section) => section.items)).toContain('IELTS 7.0 (2021)');
   });
 
   it('returns 400 MISSING_FILE when no file is provided', async () => {
@@ -207,9 +192,7 @@ describe('POST /api/parse integration', () => {
 
   it('returns 400 INVALID_FILE_TYPE for a non-PDF file', async () => {
     const response = await send(
-      makeRequest(
-        pdfFile('notes.txt', new TextEncoder().encode('hello'), 'text/plain'),
-      ),
+      makeRequest(pdfFile('notes.txt', new TextEncoder().encode('hello'), 'text/plain')),
     );
     expect(response.status).toBe(400);
     const json = await readJson(response);
@@ -227,9 +210,7 @@ describe('POST /api/parse integration', () => {
 
   it('returns 400 INVALID_PDF_CONTENT for a fake .pdf without magic bytes', async () => {
     const response = await send(
-      makeRequest(
-        pdfFile('fake.pdf', new TextEncoder().encode('not a real pdf')),
-      ),
+      makeRequest(pdfFile('fake.pdf', new TextEncoder().encode('not a real pdf'))),
     );
     expect(response.status).toBe(400);
     const json = await readJson(response);
@@ -242,9 +223,7 @@ describe('POST /api/parse integration', () => {
   it('returns 413 FILE_TOO_LARGE for a file above 5 MB', async () => {
     const oversized = new Uint8Array(MAX_FILE_SIZE + 1);
     oversized.set(new TextEncoder().encode('%PDF-1.7'));
-    const response = await send(
-      makeRequest(pdfFile('huge.pdf', oversized)),
-    );
+    const response = await send(makeRequest(pdfFile('huge.pdf', oversized)));
     expect(response.status).toBe(413);
     const json = await readJson(response);
     expect(json.error).toMatchObject({
@@ -255,9 +234,7 @@ describe('POST /api/parse integration', () => {
 
   it('returns 422 SCANNED_PDF for an image-only PDF', async () => {
     const response = await send(
-      makeRequest(
-        pdfFile('sample-scanned.pdf', readFixture('sample-scanned.pdf')),
-      ),
+      makeRequest(pdfFile('sample-scanned.pdf', readFixture('sample-scanned.pdf'))),
     );
     expect(response.status).toBe(422);
     const json = await readJson(response);
@@ -271,7 +248,9 @@ describe('POST /api/parse integration', () => {
   it('rejects PDFs above the page limit before parsing text', async () => {
     const doc = await PDFDocument.create();
     for (let page = 0; page < 21; page += 1) doc.addPage();
-    const response = await send(makeRequest(pdfFile('many-pages.pdf', new Uint8Array(await doc.save()))));
+    const response = await send(
+      makeRequest(pdfFile('many-pages.pdf', new Uint8Array(await doc.save()))),
+    );
     expect(response.status).toBe(422);
     expect(response.body.error).toMatchObject({ code: 'TOO_MANY_PAGES' });
   });
@@ -359,13 +338,14 @@ describe('POST /api/parse integration', () => {
 
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        new Response(
-          JSON.stringify({
-            choices: [{ message: { content: JSON.stringify(llmContent) } }],
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              choices: [{ message: { content: JSON.stringify(llmContent) } }],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
       ),
     );
 

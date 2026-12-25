@@ -12,7 +12,11 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['src/**/*.{js,jsx,ts,tsx}', 'tests/**/*.{js,jsx,ts,tsx}', 'scripts/**/*.{js,jsx,ts,tsx}'],
+    files: [
+      'src/**/*.{js,jsx,ts,tsx}',
+      'tests/**/*.{js,jsx,ts,tsx}',
+      'scripts/**/*.{js,jsx,ts,tsx}',
+    ],
     rules: {
       'no-useless-escape': 'off',
       'no-restricted-imports': [

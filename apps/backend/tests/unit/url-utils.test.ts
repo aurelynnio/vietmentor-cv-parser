@@ -7,7 +7,9 @@ describe('URL and email validation', () => {
     expect(extractFirstValidUrl('Node.js')).toBe('');
     expect(extractFirstValidUrl('Next.js | Source Code')).toBe('');
     expect(extractFirstValidUrl('github.com/user/repo | Demo')).toBe('github.com/user/repo');
-    expect(extractFirstValidUrl('https://github.com/user/repo')).toBe('https://github.com/user/repo');
+    expect(extractFirstValidUrl('https://github.com/user/repo')).toBe(
+      'https://github.com/user/repo',
+    );
   });
 
   it('rejects hostnames with empty or malformed labels', () => {

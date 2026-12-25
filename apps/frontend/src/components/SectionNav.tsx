@@ -37,18 +37,13 @@ function sectionCount(content: CVContent, section: SectionKey): number {
         ...(content.contact.otherDetails ?? []),
       ].filter((value) => value.trim()).length;
     case 'summary':
-      return content.summary.trim()
-        ? content.summary.trim().split(/\s+/).length
-        : 0;
+      return content.summary.trim() ? content.summary.trim().split(/\s+/).length : 0;
     case 'experience':
       return content.experience.length;
     case 'education':
       return content.education.length;
     case 'skills':
-      return content.skills.reduce(
-        (total, group) => total + group.items.length,
-        0,
-      );
+      return content.skills.reduce((total, group) => total + group.items.length, 0);
     case 'projects':
       return content.projects.length;
     case 'additional':
@@ -68,10 +63,7 @@ export function SectionNav({
   onGoExport: () => void;
 }) {
   return (
-    <nav
-      aria-label="CV sections"
-      className="rounded-xl border border-slate-300 bg-white p-3"
-    >
+    <nav aria-label="CV sections" className="rounded-xl border border-slate-300 bg-white p-3">
       <p className="mb-2 hidden px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600 lg:block">
         CV sections
       </p>
@@ -92,11 +84,7 @@ export function SectionNav({
               }`}
             >
               <span className="flex min-w-0 items-center gap-2">
-                <span
-                  className={
-                    isActive ? 'text-indigo-700' : 'text-slate-600'
-                  }
-                >
+                <span className={isActive ? 'text-indigo-700' : 'text-slate-600'}>
                   {SECTION_ICONS[section]}
                 </span>
                 <span className="truncate">{SECTION_LABELS[section]}</span>

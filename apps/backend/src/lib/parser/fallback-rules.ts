@@ -21,7 +21,14 @@ interface ReadSectionsResult {
  * @returns Các block, phần đầu và section bổ sung.
  */
 function readSections(text: string, visualHeadingHints: string[] = []): ReadSectionsResult {
-  const blocks: Blocks = { contact: [], summary: [], experience: [], education: [], skills: [], projects: [] };
+  const blocks: Blocks = {
+    contact: [],
+    summary: [],
+    experience: [],
+    education: [],
+    skills: [],
+    projects: [],
+  };
   const before: string[] = [];
   const additionalSections: CVContent['additionalSections'] = [];
   let current: CoreSectionKey | 'additional' | undefined;
@@ -35,7 +42,11 @@ function readSections(text: string, visualHeadingHints: string[] = []): ReadSect
     if (!line) continue;
 
     let classification = classifyHeading(line, visualHeadingKeys.has(normalizeKey(line)));
-    if (classification?.kind === 'unknown' && nonEmptyIndex < 2 && looksLikePersonName(classification.title)) {
+    if (
+      classification?.kind === 'unknown' &&
+      nonEmptyIndex < 2 &&
+      looksLikePersonName(classification.title)
+    ) {
       classification = null;
     }
     nonEmptyIndex += 1;
@@ -55,7 +66,12 @@ function readSections(text: string, visualHeadingHints: string[] = []): ReadSect
         current = 'additional';
         currentAdditional = { id: createId(), title: classification.title, items: [] };
         additionalSections.push(currentAdditional);
-      } else if (classification.kind === 'skipped' || !current || current === 'summary' || current === 'additional') {
+      } else if (
+        classification.kind === 'skipped' ||
+        !current ||
+        current === 'summary' ||
+        current === 'additional'
+      ) {
         current = 'additional';
         currentAdditional = { id: createId(), title: classification.title, items: [] };
         additionalSections.push(currentAdditional);
@@ -87,7 +103,10 @@ function readSections(text: string, visualHeadingHints: string[] = []): ReadSect
  */
 function buildIntroSummary(before: string[]): string {
   if (before.length > 30) return '';
-  const intro = before.slice(1).filter((line) => line.length > 35 && !isContactLine(line) && !/[?]$/.test(line)).slice(0, 3);
+  const intro = before
+    .slice(1)
+    .filter((line) => line.length > 35 && !isContactLine(line) && !/[?]$/.test(line))
+    .slice(0, 3);
   const summary = intro.join(' ').replace(/\s+/g, ' ').trim();
   return summary.length > 650 ? `${summary.slice(0, 647).trim()}...` : summary;
 }
@@ -104,13 +123,21 @@ export interface RulesParseResult {
  * @param visualHeadingHints - Gợi ý tiêu đề trực quan.
  * @returns Nội dung CV, cảnh báo và trạng thái summary.
  */
-export function parseCvWithRules(text: string, visualHeadingHints: string[] = []): RulesParseResult {
-  const { before, blocks, hasSummaryHeading, additionalSections } = readSections(text, visualHeadingHints);
+export function parseCvWithRules(
+  text: string,
+  visualHeadingHints: string[] = [],
+): RulesParseResult {
+  const { before, blocks, hasSummaryHeading, additionalSections } = readSections(
+    text,
+    visualHeadingHints,
+  );
   const content = createEmptyContent();
   content.contact = parseContact([...before, ...blocks.contact], text);
   content.summary = blocks.summary.length
     ? blocks.summary.join(' ').replace(/\s+/g, ' ').trim()
-    : hasSummaryHeading ? '' : buildIntroSummary(before);
+    : hasSummaryHeading
+      ? ''
+      : buildIntroSummary(before);
   content.experience = parseExperience(blocks.experience);
   content.education = parseEducation(blocks.education);
   content.skills = parseSkills(blocks.skills);

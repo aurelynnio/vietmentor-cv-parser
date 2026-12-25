@@ -21,10 +21,7 @@ export const uploadFile: RequestHandler = (request, response, next) => {
       return;
     }
 
-    if (
-      error instanceof multer.MulterError &&
-      error.code === 'LIMIT_FILE_SIZE'
-    ) {
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
       response.status(413).json({
         error: {
           code: 'FILE_TOO_LARGE',

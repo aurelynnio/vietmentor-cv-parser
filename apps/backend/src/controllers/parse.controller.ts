@@ -18,11 +18,7 @@ function sendError(
   response.status(status).json(payload);
 }
 
-export const parseController: RequestHandler = async (
-  request,
-  response,
-  next,
-) => {
+export const parseController: RequestHandler = async (request, response, next) => {
   const file = request.file;
   if (!file) {
     sendError(response, 'MISSING_FILE', FILE_ERROR_MESSAGES.MISSING_FILE, 400);

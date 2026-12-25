@@ -3,9 +3,11 @@ export { isValidUrl } from '@cv/contracts';
 
 // Bare library names like "Node.js" or "Next.js" look like domains but are not URLs.
 function isBareLibraryName(token: string): boolean {
-  return !/^[a-z][a-z0-9+.-]*:/i.test(token) &&
+  return (
+    !/^[a-z][a-z0-9+.-]*:/i.test(token) &&
     !token.includes('/') &&
-    /\.(?:js|ts|jsx|tsx)$/i.test(token);
+    /\.(?:js|ts|jsx|tsx)$/i.test(token)
+  );
 }
 
 /**

@@ -1,20 +1,8 @@
 import type { ReactNode } from 'react';
-import {
-  Document,
-  Font,
-  Link,
-  Page,
-  StyleSheet,
-  Text,
-  View,
-} from '@react-pdf/renderer';
+import { Document, Font, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import type { CVContent, CVData } from '@cv/contracts';
 import { isSectionEmpty } from '@/lib/cv-validation';
-import {
-  normalizeUrlForHref,
-  validateEmail,
-  validateUrl,
-} from '@/lib/field-validation';
+import { normalizeUrlForHref, validateEmail, validateUrl } from '@/lib/field-validation';
 
 export const CV_PDF_FONT_FAMILY = 'NotoSans';
 
@@ -213,10 +201,7 @@ function hasText(value: string | undefined): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function nonEmptyItems<T>(
-  items: T[],
-  fields: (item: T) => Array<string | undefined>,
-): T[] {
+function nonEmptyItems<T>(items: T[], fields: (item: T) => Array<string | undefined>): T[] {
   return items.filter((item) => fields(item).some(hasText));
 }
 
@@ -288,7 +273,13 @@ function BulletList({ bullets }: { bullets: string[] }) {
   );
 }
 
-function MultilineText({ text, style = styles.paragraph }: { text: string; style?: typeof styles.paragraph }) {
+function MultilineText({
+  text,
+  style = styles.paragraph,
+}: {
+  text: string;
+  style?: typeof styles.paragraph;
+}) {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   return (
     <View>
@@ -373,10 +364,7 @@ export function CvPdfDocument({
     item.gpa,
     ...item.details,
   ]);
-  const skills = nonEmptyItems(data.skills, (group) => [
-    group.category,
-    ...group.items,
-  ]);
+  const skills = nonEmptyItems(data.skills, (group) => [group.category, ...group.items]);
   const projects = nonEmptyItems(data.projects, (item) => [
     item.name,
     item.role,
@@ -387,10 +375,10 @@ export function CvPdfDocument({
     ...item.technologies,
     ...item.highlights,
   ]);
-  const additionalSections = nonEmptyItems(
-    data.additionalSections,
-    (section) => [section.title, ...section.items],
-  );
+  const additionalSections = nonEmptyItems(data.additionalSections, (section) => [
+    section.title,
+    ...section.items,
+  ]);
   const hasHeader = hasText(data.contact.fullName) || contactEntries.length > 0;
   const documentTitle = hasText(data.contact.fullName)
     ? `${data.contact.fullName} — CV`
@@ -472,7 +460,10 @@ export function CvPdfDocument({
                   {gpaText ? <Text style={styles.metaLine}>{gpaText}</Text> : null}
                   {item.details.some(hasText) ? (
                     <View style={{ marginTop: 2 }}>
-                      <MultilineText text={item.details.filter(hasText).join('\n')} style={styles.metaLine} />
+                      <MultilineText
+                        text={item.details.filter(hasText).join('\n')}
+                        style={styles.metaLine}
+                      />
                     </View>
                   ) : null}
                 </View>
@@ -530,7 +521,9 @@ export function CvPdfDocument({
                       )}
                     </Text>
                   ) : null}
-                  {hasText(item.description) ? <MultilineText text={item.description} style={styles.metaLine} /> : null}
+                  {hasText(item.description) ? (
+                    <MultilineText text={item.description} style={styles.metaLine} />
+                  ) : null}
                   {techItems.length > 0 ? (
                     <Text style={styles.metaLine}>
                       <Text style={styles.metaLabel}>Technologies: </Text>

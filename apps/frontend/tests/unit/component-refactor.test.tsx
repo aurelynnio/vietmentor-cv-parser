@@ -122,15 +122,10 @@ describe('library-backed upload, dialog, and form controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move Second role up' }));
     await waitFor(() => {
       const roles = screen.getAllByLabelText('Role') as HTMLInputElement[];
-      expect(roles.map((role) => role.value)).toEqual([
-        'Second role',
-        'First role',
-      ]);
+      expect(roles.map((role) => role.value)).toEqual(['Second role', 'First role']);
     });
 
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Add bullet' })[1],
-    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add bullet' })[1]);
     fireEvent.change(screen.getByLabelText('Highlight 2 for First role'), {
       target: { value: 'Updated bullet' },
     });
@@ -138,10 +133,7 @@ describe('library-backed upload, dialog, and form controls', () => {
       const snapshot = JSON.parse(
         screen.getByTestId('form-snapshot').textContent ?? '{}',
       ) as CVContent;
-      expect(snapshot.experience[1].highlights).toEqual([
-        'Initial bullet',
-        'Updated bullet',
-      ]);
+      expect(snapshot.experience[1].highlights).toEqual(['Initial bullet', 'Updated bullet']);
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove First role' }));
@@ -181,9 +173,7 @@ describe('library-backed upload, dialog, and form controls', () => {
       const snapshot = JSON.parse(
         screen.getByTestId('form-snapshot').textContent ?? '{}',
       ) as CVContent;
-      expect(snapshot.skills).toMatchObject([
-        { category: 'Languages', items: ['TypeScript'] },
-      ]);
+      expect(snapshot.skills).toMatchObject([{ category: 'Languages', items: ['TypeScript'] }]);
     });
   });
 
@@ -212,20 +202,14 @@ describe('library-backed upload, dialog, and form controls', () => {
     expect(screen.getByText('Leave empty if unknown, or type Present.')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('This project is ongoing'));
     await waitFor(() => {
-      expect(
-        screen.getByText('Current project — shown as Present in the export.'),
-      ).toBeTruthy();
+      expect(screen.getByText('Current project — shown as Present in the export.')).toBeTruthy();
     });
   });
 
   it('shows start-date validation errors on the start field for each editor', async () => {
     const initial = createEmptyContent();
-    initial.experience = [
-      { ...createEmptyExperience(), id: 'exp-1', startDate: 'sometime' },
-    ];
-    initial.education = [
-      { ...createEmptyEducation(), id: 'edu-1', startDate: 'sometime' },
-    ];
+    initial.experience = [{ ...createEmptyExperience(), id: 'exp-1', startDate: 'sometime' }];
+    initial.education = [{ ...createEmptyEducation(), id: 'edu-1', startDate: 'sometime' }];
     initial.projects = [
       { ...createEmptyProject(), id: 'proj-1', name: 'CV tool', startDate: 'sometime' },
     ];
@@ -250,9 +234,7 @@ describe('library-backed upload, dialog, and form controls', () => {
 
   it('exposes the upload dropzone as a button for assistive technology', () => {
     render(<UploadPanel onParsed={() => {}} />);
-    expect(
-      screen.getByRole('button', { name: /drop your cv here/i }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /drop your cv here/i })).toBeTruthy();
   });
 
   it('reports a rejected non-PDF through the existing file validation message', async () => {
@@ -279,7 +261,9 @@ describe('library-backed upload, dialog, and form controls', () => {
 
     fireEvent.change(input as HTMLInputElement, {
       target: {
-        files: [new File([new Uint8Array(MAX_FILE_SIZE + 1)], 'large.pdf', { type: 'application/pdf' })],
+        files: [
+          new File([new Uint8Array(MAX_FILE_SIZE + 1)], 'large.pdf', { type: 'application/pdf' }),
+        ],
       },
     });
 

@@ -1,8 +1,4 @@
-import {
-  FILE_ERROR_MESSAGES,
-  hasPdfMagicBytes,
-  type CVData,
-} from '@cv/contracts';
+import { FILE_ERROR_MESSAGES, hasPdfMagicBytes, type CVData } from '@cv/contracts';
 import { validateFileMeta } from '../lib/file-validation';
 import { extractPdfText } from '../lib/pdf-extract';
 import { parseCvText } from '../lib/parser/index';
@@ -22,11 +18,7 @@ export async function parseUploadedPdf(
   }
 
   if (!hasPdfMagicBytes(file.buffer)) {
-    throw new ApiError(
-      'INVALID_PDF_CONTENT',
-      FILE_ERROR_MESSAGES.INVALID_PDF_CONTENT,
-      400,
-    );
+    throw new ApiError('INVALID_PDF_CONTENT', FILE_ERROR_MESSAGES.INVALID_PDF_CONTENT, 400);
   }
 
   const extracted = await extractPdfText(file.buffer);

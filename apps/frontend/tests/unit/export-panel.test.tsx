@@ -79,12 +79,8 @@ describe('ExportPanel downloaded banner', () => {
     const secondPromise = new Promise<Blob>((resolve) => {
       resolveSecond = resolve;
     });
-    toBlobMock
-      .mockReturnValueOnce(Promise.resolve(firstBlob))
-      .mockReturnValueOnce(secondPromise);
-    buildPdfFilenameMock
-      .mockReturnValueOnce('first-cv.pdf')
-      .mockReturnValueOnce('second-cv.pdf');
+    toBlobMock.mockReturnValueOnce(Promise.resolve(firstBlob)).mockReturnValueOnce(secondPromise);
+    buildPdfFilenameMock.mockReturnValueOnce('first-cv.pdf').mockReturnValueOnce('second-cv.pdf');
 
     renderPanel();
 
@@ -96,9 +92,7 @@ describe('ExportPanel downloaded banner', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: /generating pdf/i }),
-      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: /generating pdf/i })).toBeTruthy();
     });
     expect(screen.queryByText('PDF downloaded')).toBeNull();
     expect(screen.queryByText('first-cv.pdf')).toBeNull();
@@ -117,9 +111,7 @@ describe('ExportPanel downloaded banner', () => {
     toBlobMock
       .mockReturnValueOnce(Promise.resolve(firstBlob))
       .mockRejectedValueOnce(new Error('render failed'));
-    buildPdfFilenameMock
-      .mockReturnValueOnce('first-cv.pdf')
-      .mockReturnValueOnce('second-cv.pdf');
+    buildPdfFilenameMock.mockReturnValueOnce('first-cv.pdf').mockReturnValueOnce('second-cv.pdf');
 
     renderPanel();
 

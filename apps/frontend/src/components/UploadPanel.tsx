@@ -2,32 +2,13 @@
 
 import { useState } from 'react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
-import {
-  Check,
-  Circle,
-  FileText,
-  LockKeyhole,
-  RefreshCw,
-  UploadCloud,
-} from 'lucide-react';
+import { Check, Circle, FileText, LockKeyhole, RefreshCw, UploadCloud } from 'lucide-react';
 import { AlertBanner, Spinner } from '@/components/StateViews';
 import { Button } from '@/components/ui/Fields';
 import { formatFileSize, validatePdfFile } from '@/lib/file-validation';
-import {
-  getBackendApiBaseUrl,
-  PARSE_REQUEST_TIMEOUT_MS,
-  warmBackendApi,
-} from '@/lib/backend-api';
-import {
-  FILE_ERROR_MESSAGES,
-  MAX_FILE_SIZE,
-  MAX_FILE_SIZE_MB,
-  type CVData,
-} from '@cv/contracts';
-import {
-  apiErrorResponseSchema,
-  parseSuccessResponseSchema,
-} from '@/lib/api-response-schema';
+import { getBackendApiBaseUrl, PARSE_REQUEST_TIMEOUT_MS, warmBackendApi } from '@/lib/backend-api';
+import { FILE_ERROR_MESSAGES, MAX_FILE_SIZE, MAX_FILE_SIZE_MB, type CVData } from '@cv/contracts';
+import { apiErrorResponseSchema, parseSuccessResponseSchema } from '@/lib/api-response-schema';
 
 type ParseStage = 'idle' | 'validating' | 'processing';
 
@@ -36,9 +17,7 @@ const STAGES: Array<{ id: Exclude<ParseStage, 'idle'>; label: string }> = [
   { id: 'processing', label: 'Uploading the PDF and waiting for analysis…' },
 ];
 
-type ParseResponse =
-  | { ok: true; data: CVData }
-  | { ok: false; message: string };
+type ParseResponse = { ok: true; data: CVData } | { ok: false; message: string };
 
 const BACKEND_TIMEOUT_MESSAGE =
   'The backend took too long to respond. It may be waking from idle; wait a moment before trying again.';
@@ -94,8 +73,7 @@ async function readParseResponse(response: Response): Promise<ParseResponse> {
   if (response.status === 413) {
     return {
       ok: false,
-      message:
-        `This file is too large for the server to accept. Please try a smaller PDF (up to ${MAX_FILE_SIZE_MB} MB).`,
+      message: `This file is too large for the server to accept. Please try a smaller PDF (up to ${MAX_FILE_SIZE_MB} MB).`,
     };
   }
   if ([502, 503, 504].includes(response.status)) {
@@ -111,11 +89,7 @@ async function readParseResponse(response: Response): Promise<ParseResponse> {
   };
 }
 
-export function UploadPanel({
-  onParsed,
-}: {
-  onParsed: (data: CVData) => void;
-}) {
+export function UploadPanel({ onParsed }: { onParsed: (data: CVData) => void }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [stage, setStage] = useState<ParseStage>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -138,7 +112,9 @@ export function UploadPanel({
     const apiBaseUrl = getBackendApiBaseUrl();
     if (!apiBaseUrl) {
       setStage('idle');
-      setError('The backend URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild the frontend.');
+      setError(
+        'The backend URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild the frontend.',
+      );
       return;
     }
 
@@ -190,7 +166,9 @@ export function UploadPanel({
     try {
       const response = await fetch('/samples/sample-cv-en.pdf');
       if (!response.ok) throw new Error('Sample file is unavailable.');
-      const file = new File([await response.arrayBuffer()], 'sample-cv-en.pdf', { type: 'application/pdf' });
+      const file = new File([await response.arrayBuffer()], 'sample-cv-en.pdf', {
+        type: 'application/pdf',
+      });
       setStage('idle');
       await processFile(file);
     } catch {
@@ -259,9 +237,7 @@ export function UploadPanel({
               <UploadCloud className="h-4 w-4" />
             </span>
           </span>
-          <span className="mt-1 text-base font-semibold text-slate-900">
-            Drop your CV here
-          </span>
+          <span className="mt-1 text-base font-semibold text-slate-900">Drop your CV here</span>
           <span className="upload-choose-button mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold text-white">
             <FileText className="h-4 w-4" aria-hidden="true" />
             Choose a PDF
@@ -279,7 +255,8 @@ export function UploadPanel({
 
         <p className="upload-privacy-note mt-5 flex items-center justify-center gap-2 text-center text-xs text-slate-500">
           <LockKeyhole className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          If AI parsing is configured, extracted CV text is sent to the configured provider. Edits stay in this browser.
+          If AI parsing is configured, extracted CV text is sent to the configured provider. Edits
+          stay in this browser.
         </p>
 
         {selectedFile && isBusy ? (
@@ -292,17 +269,11 @@ export function UploadPanel({
                 <p className="break-all text-sm font-semibold text-slate-900">
                   {selectedFile.name}
                 </p>
-                <p className="mt-0.5 text-xs text-slate-600">
-                  {formatFileSize(selectedFile.size)}
-                </p>
+                <p className="mt-0.5 text-xs text-slate-600">{formatFileSize(selectedFile.size)}</p>
               </div>
             </div>
 
-            <ol
-              className="mt-4 space-y-2.5"
-              aria-label="Parsing progress"
-              aria-live="polite"
-            >
+            <ol className="mt-4 space-y-2.5" aria-label="Parsing progress" aria-live="polite">
               {STAGES.map((item, index) => {
                 const isDone = index < activeStageIndex;
                 const isActive = index === activeStageIndex;
@@ -342,10 +313,7 @@ export function UploadPanel({
             action={
               <>
                 {selectedFile ? (
-                  <Button
-                    variant="secondary"
-                    onClick={() => void processFile(selectedFile)}
-                  >
+                  <Button variant="secondary" onClick={() => void processFile(selectedFile)}>
                     <RefreshCw className="h-4 w-4" aria-hidden="true" />
                     Try again
                   </Button>
@@ -360,7 +328,6 @@ export function UploadPanel({
           </AlertBanner>
         ) : null}
       </section>
-
     </div>
   );
 }

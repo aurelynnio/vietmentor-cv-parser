@@ -325,7 +325,8 @@ export async function parseCvText(
   const parsed = normalizeLlmContent(llmOutput);
   const sanitized = sanitizeLlmContent(parsed, text, annotatedLinks);
   const content = mergeDeterministicContent(sanitized, rules.content);
-  const method: ParserUsed = JSON.stringify(content) === JSON.stringify(sanitized) ? 'groq' : 'groq+rules';
+  const method: ParserUsed =
+    JSON.stringify(content) === JSON.stringify(sanitized) ? 'groq' : 'groq+rules';
   const warnings = method === 'groq+rules' ? [LLM_PARTIAL_WARNING] : [];
   return finish(content, text, method, warnings);
 }

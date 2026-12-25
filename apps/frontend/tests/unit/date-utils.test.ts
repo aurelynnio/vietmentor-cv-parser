@@ -118,4 +118,3 @@ describe('findDateRanges', () => {
     expect(findDateRanges('GPA: 3.8/4.0')).toEqual([]);
   });
 });
-

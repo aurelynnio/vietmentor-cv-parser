@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEY, STORAGE_VERSION } from '@/lib/constants';
-import {
-  createEmptyContent,
-  createEmptyExperience,
-  type CVData,
-} from '@cv/contracts';
+import { createEmptyContent, createEmptyExperience, type CVData } from '@cv/contracts';
 import { clearState, loadState, saveState } from '@/lib/storage';
 
 function makeCvData(): CVData {

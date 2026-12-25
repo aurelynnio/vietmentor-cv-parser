@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react';
-import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  Info,
-  Loader2,
-} from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, Loader2 } from 'lucide-react';
 
 type AlertTone = 'error' | 'warning' | 'info' | 'success';
 
@@ -51,9 +45,7 @@ export function AlertBanner({
           ) : null}
         </div>
       </div>
-      {action ? (
-        <div className="flex shrink-0 flex-wrap gap-2">{action}</div>
-      ) : null}
+      {action ? <div className="flex shrink-0 flex-wrap gap-2">{action}</div> : null}
     </div>
   );
 }
@@ -82,9 +74,7 @@ export function EmptyState({
       ) : null}
       <p className="text-sm font-semibold text-slate-800">{title}</p>
       {description ? (
-        <p className="mt-1 max-w-sm text-sm leading-6 text-slate-600">
-          {description}
-        </p>
+        <p className="mt-1 max-w-sm text-sm leading-6 text-slate-600">{description}</p>
       ) : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
@@ -99,10 +89,7 @@ export function LoadingWorkspace() {
       <div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[0, 1, 2, 3].map((item) => (
-            <div
-              key={item}
-              className="h-11 animate-pulse rounded-lg bg-slate-100"
-            />
+            <div key={item} className="h-11 animate-pulse rounded-lg bg-slate-100" />
           ))}
         </div>
       </div>
@@ -116,10 +103,5 @@ export function LoadingWorkspace() {
 }
 
 export function Spinner({ className = 'h-4 w-4' }: { className?: string }) {
-  return (
-    <Loader2
-      className={`${className} animate-spin`}
-      aria-hidden="true"
-    />
-  );
+  return <Loader2 className={`${className} animate-spin`} aria-hidden="true" />;
 }

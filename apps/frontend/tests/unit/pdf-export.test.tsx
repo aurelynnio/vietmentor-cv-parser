@@ -77,7 +77,9 @@ function makeSampleCv(): CVData {
         highlights: ['Xuất PDF một cột hỗ trợ đầy đủ dấu tiếng Việt.'],
       },
     ],
-    additionalSections: [{ id: 'add-1', title: 'Chứng chỉ', items: ['AWS Certified Cloud Practitioner'] }],
+    additionalSections: [
+      { id: 'add-1', title: 'Chứng chỉ', items: ['AWS Certified Cloud Practitioner'] },
+    ],
     meta: {
       fileName: 'sample-cv-vi.pdf',
       fileSize: 12345,
@@ -169,9 +171,7 @@ describe('CV PDF export', () => {
       },
     };
 
-    const buffer = await renderToBuffer(
-      <CvPdfDocument data={minimal} fontSources={fontSources} />,
-    );
+    const buffer = await renderToBuffer(<CvPdfDocument data={minimal} fontSources={fontSources} />);
     const extracted = await extractText(new Uint8Array(buffer), { mergePages: true });
     expect(extracted.text).toContain('Trần An');
     expect(extracted.text).toContain('an@example.com');

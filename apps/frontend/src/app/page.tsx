@@ -80,11 +80,7 @@ function CvWorkspace() {
     };
   }, []);
 
-  const commitState = (
-    nextData: CVData,
-    nextStep: WorkflowStep,
-    nextSection: SectionKey,
-  ) => {
+  const commitState = (nextData: CVData, nextStep: WorkflowStep, nextSection: SectionKey) => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     const nextState: WorkspaceState = {
       data: nextData,
@@ -99,7 +95,11 @@ function CvWorkspace() {
       if (latestRef.current.data !== nextData) return;
       const ok = saveState({ data: nextData, activeStep: nextStep, activeSection: nextSection });
       const savedAt = ok ? new Date().toISOString() : latestRef.current.savedAt;
-      const completed: WorkspaceState = { ...latestRef.current, saveStatus: ok ? 'saved' : 'error', savedAt };
+      const completed: WorkspaceState = {
+        ...latestRef.current,
+        saveStatus: ok ? 'saved' : 'error',
+        savedAt,
+      };
       latestRef.current = completed;
       setState(completed);
     }, 500);
@@ -216,9 +216,7 @@ export default function HomePage() {
     <div className="cv-app app-shell flex min-h-screen flex-col">
       <main className="page-main mx-auto w-full max-w-[920px] flex-1 px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
         <h1 className="sr-only">CV Studio</h1>
-        <div id="workspace-note">
-          {isClient ? <CvWorkspace /> : <LoadingWorkspace />}
-        </div>
+        <div id="workspace-note">{isClient ? <CvWorkspace /> : <LoadingWorkspace />}</div>
       </main>
     </div>
   );

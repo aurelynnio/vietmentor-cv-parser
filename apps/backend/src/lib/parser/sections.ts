@@ -103,9 +103,7 @@ const SECTION_ALIASES: Record<SectionKey, string[]> = {
 
 const SECTION_ALIAS_MAP = new Map<string, SectionKey>();
 const SECTION_ALIAS_NOSPACE_MAP = new Map<string, SectionKey>();
-for (const [section, aliases] of Object.entries(SECTION_ALIASES) as Array<
-  [SectionKey, string[]]
->) {
+for (const [section, aliases] of Object.entries(SECTION_ALIASES) as Array<[SectionKey, string[]]>) {
   for (const alias of aliases) {
     const key = normalizeKey(alias);
     SECTION_ALIAS_MAP.set(key, section);
@@ -211,9 +209,8 @@ export function normalizeKey(value: string): string {
  * @returns Văn bản đã ghép chữ.
  */
 export function collapseSpacedLetters(value: string): string {
-  return value.replace(
-    /(?<![\p{L}\p{N}])(?:\p{L}\s+){2,}\p{L}(?![\p{L}\p{N}])/gu,
-    (match) => match.replace(/\s+/g, ''),
+  return value.replace(/(?<![\p{L}\p{N}])(?:\p{L}\s+){2,}\p{L}(?![\p{L}\p{N}])/gu, (match) =>
+    match.replace(/\s+/g, ''),
   );
 }
 
@@ -256,7 +253,10 @@ function isHeadingLike(line: string): boolean {
  * @param hasVisualHeadingCue - Cho biết bố cục có gợi ý đây là tiêu đề.
  * @returns Phân loại tiêu đề hoặc null.
  */
-export function classifyHeading(rawLine: string, hasVisualHeadingCue = false): HeadingClassification | null {
+export function classifyHeading(
+  rawLine: string,
+  hasVisualHeadingCue = false,
+): HeadingClassification | null {
   const trimmed = rawLine
     .trim()
     .replace(/^[•▪◦●○‣⁃➢➣➤→*·+\-–—]\s*/, '')
@@ -270,16 +270,14 @@ export function classifyHeading(rawLine: string, hasVisualHeadingCue = false): H
   if (!key || key.length > 60) return null;
 
   const exact =
-    SECTION_ALIAS_MAP.get(key) ??
-    SECTION_ALIAS_NOSPACE_MAP.get(key.replace(/\s+/g, ''));
+    SECTION_ALIAS_MAP.get(key) ?? SECTION_ALIAS_NOSPACE_MAP.get(key.replace(/\s+/g, ''));
   if (exact) return { kind: 'section', section: exact };
 
   if (SKIPPED_HEADINGS.has(key.replace(/\s+/g, '')) || SKIPPED_HEADINGS.has(key)) {
     return { kind: 'skipped', title: stripped };
   }
 
-  const uppercaseLike =
-    /^[\p{Lu}\s&/()\-–—,:0-9]+$/u.test(stripped) && /\p{L}/u.test(stripped);
+  const uppercaseLike = /^[\p{Lu}\s&/()\-–—,:0-9]+$/u.test(stripped) && /\p{L}/u.test(stripped);
 
   if (uppercaseLike) {
     for (const pattern of SKIPPED_KEYWORDS) {

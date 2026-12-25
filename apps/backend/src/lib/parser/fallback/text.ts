@@ -30,5 +30,7 @@ export function splitHeader(value: string): string[] {
  * @returns true nếu dòng giống contact.
  */
 export function isContactLine(line: string): boolean {
-  return /@|https?:\/\/|www\.|linkedin|github|(?:phone|mobile|tel|điện thoại|sđt|address|location|địa chỉ|zalo|skype)\s*[:：]|\+?\d[\d ()-]{7,}|^[\p{L}][\p{L}\s()./-]{0,24}[:：]\s*\S/u.test(line);
+  return /@|https?:\/\/|www\.|linkedin|github|(?:phone|mobile|tel|điện thoại|sđt|address|location|địa chỉ|zalo|skype)\s*[:：]|\+?\d[\d ()-]{7,}|^[\p{L}][\p{L}\s()./-]{0,24}[:：]\s*\S/u.test(
+    line,
+  );
 }

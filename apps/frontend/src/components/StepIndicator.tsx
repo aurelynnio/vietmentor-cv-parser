@@ -19,11 +19,7 @@ interface StepIndicatorProps {
   onNavigate: (step: WorkflowStep) => void;
 }
 
-export function StepIndicator({
-  currentStep,
-  hasData,
-  onNavigate,
-}: StepIndicatorProps) {
+export function StepIndicator({ currentStep, hasData, onNavigate }: StepIndicatorProps) {
   const currentIndex = STEPS.findIndex((step) => step.id === currentStep);
 
   return (
