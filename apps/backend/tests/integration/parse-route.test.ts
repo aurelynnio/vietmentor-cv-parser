@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
 import { parseRateLimit } from '../../src/middleware/parse-rate-limit';
 import { MAX_FILE_SIZE } from '@cv/contracts';
-import { LLM_FALLBACK_WARNING, LLM_PARTIAL_WARNING } from '../../src/lib/parser/index';
+import { LLM_FALLBACK_WARNING } from '../../src/lib/parser/index';
 
 const fixturesDir = path.join(process.cwd(), 'tests', 'fixtures');
 const originalEnv = { ...process.env };
@@ -314,7 +314,7 @@ describe('POST /api/parse integration', () => {
     expect(data.meta.warnings).toContain(LLM_FALLBACK_WARNING);
   });
 
-  it('fills empty LLM sections from rules while keeping non-empty LLM output', async () => {
+  it('returns LLM output as-is without filling empty sections from rules', async () => {
     process.env.GROQ_API_KEY = 'test-key';
     process.env.GROQ_MODEL = 'test-model';
 
@@ -362,10 +362,9 @@ describe('POST /api/parse integration', () => {
     };
 
     expect(data.contact.fullName).toBe('Lê Minh Khôi');
-    expect(data.contact.phone).toBe('+1 415 555 0134');
-    expect(data.meta.method).toBe('groq+rules');
-    expect(data.skills.length).toBeGreaterThan(0);
-    expect(data.projects).toHaveLength(1);
-    expect(data.meta.warnings).toContain(LLM_PARTIAL_WARNING);
+    expect(data.contact.phone).toBe('');
+    expect(data.meta.method).toBe('groq');
+    expect(data.skills).toEqual([]);
+    expect(data.projects).toEqual([]);
   });
 });

@@ -14,7 +14,7 @@ export const SECTION_KEYS = [
 
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
-export const PARSER_METHODS = ['groq', 'groq+rules', 'rules', 'rules-fallback'] as const;
+export const PARSER_METHODS = ['groq', 'rules', 'rules-fallback'] as const;
 
 export type ParserUsed = (typeof PARSER_METHODS)[number];
 

@@ -116,6 +116,31 @@ describe('storage', () => {
     expect(memoryStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
+  it('keeps a draft saved with the retired groq+rules method', () => {
+    const data = makeCvData();
+    saveState({ data, activeStep: 'edit' });
+    const stored = JSON.parse(memoryStorage.getItem(STORAGE_KEY) ?? '{}');
+    stored.data.meta.method = 'groq+rules';
+    memoryStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+
+    const loaded = loadState();
+    expect(loaded).not.toBeNull();
+    expect(loaded?.data.contact.fullName).toBe('Lê Minh Khôi');
+    expect(loaded?.activeStep).toBe('edit');
+    expect(memoryStorage.getItem(STORAGE_KEY)).not.toBeNull();
+    expect(loaded?.data.meta.method).toBe('groq');
+  });
+
+  it('still rejects a draft with an unknown parser method', () => {
+    const data = makeCvData();
+    saveState({ data, activeStep: 'edit' });
+    const stored = JSON.parse(memoryStorage.getItem(STORAGE_KEY) ?? '{}');
+    stored.data.meta.method = 'not-a-real-method';
+    memoryStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+
+    expect(loadState()).toBeNull();
+    expect(memoryStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
   it('clears saved state', () => {
     saveState({ data: makeCvData(), activeStep: 'review' });
     expect(memoryStorage.getItem(STORAGE_KEY)).not.toBeNull();

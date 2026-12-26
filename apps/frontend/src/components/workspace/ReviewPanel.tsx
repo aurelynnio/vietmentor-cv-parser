@@ -40,10 +40,7 @@ const PARSER_LABELS: Record<ParserUsed, { label: string; className: string }> = 
     label: 'AI-assisted',
     className: 'border-indigo-300 bg-indigo-50 text-indigo-800',
   },
-  'groq+rules': {
-    label: 'AI-assisted + rules',
-    className: 'border-indigo-300 bg-indigo-50 text-indigo-800',
-  },
+
   'rules-fallback': {
     label: 'Rule-based fallback',
     className: 'border-amber-300 bg-amber-50 text-amber-900',

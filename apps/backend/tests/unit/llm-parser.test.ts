@@ -12,7 +12,7 @@ import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { getLlmConfig, parseCvWithLlm, type LlmConfig } from '../../src/lib/parser/llm/parser';
 import { sanitizeLlmContent } from '../../src/lib/parser/fallback/sanitize';
 import { normalizeLlmContent } from '../../src/lib/parser/llm/normalize';
-import { LLM_FALLBACK_WARNING, LLM_PARTIAL_WARNING, parseCvText } from '../../src/lib/parser/index';
+import { LLM_FALLBACK_WARNING, parseCvText } from '../../src/lib/parser/index';
 import { extractPdfText } from '../../src/lib/pdf/extract';
 
 const fixturesDir = path.join(process.cwd(), 'tests', 'fixtures');
@@ -109,6 +109,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Record ids are random UUIDs, so two parses of the same text never match on
+// ids. Strip them before comparing parsed content.
+function withoutIds(content: unknown): unknown {
+  return JSON.parse(JSON.stringify(content).replace(/"id":"[0-9a-f-]{36}"/g, '"id":""'));
+}
 describe('Groq configuration', () => {
   it('uses only GROQ_API_KEY and a configurable model', () => {
     expect(getLlmConfig({})).toBeNull();
@@ -201,6 +206,58 @@ describe('Groq structured extraction', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('retries a 5xx response once and returns the recovered content', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+      .mockResolvedValueOnce(jsonResponse(JSON.stringify(validParsedCv)));
+    await expect(
+      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).resolves.toMatchObject({ summary: 'Kỹ sư phần mềm.' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops after one retry when the provider keeps failing', async () => {
+    const fetchImpl = vi.fn(async () => new Response('unavailable', { status: 503 }));
+    await expect(parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) })).rejects.toThrow(
+      'Groq request failed (HTTP 503).',
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a connection failure once', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(jsonResponse(JSON.stringify(validParsedCv)));
+    await expect(
+      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).resolves.toMatchObject({ summary: 'Kỹ sư phần mềm.' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries an unreadable response body once', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('<html>gateway</html>', { status: 200 }))
+      .mockResolvedValueOnce(jsonResponse(JSON.stringify(validParsedCv)));
+    await expect(
+      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }),
+    ).resolves.toMatchObject({ summary: 'Kỹ sư phần mềm.' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry when the client aborts the request', async () => {
+    const controller = new AbortController();
+    const fetchImpl = vi.fn(async () => {
+      controller.abort();
+      throw new TypeError('fetch aborted');
+    });
+    await expect(
+      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl), signal: controller.signal }),
+    ).rejects.toThrow();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
   it('times out a pending provider request', async () => {
     const fetchImpl = asFetch(
       (_input, init) =>
@@ -286,7 +343,7 @@ describe('parser orchestration and sanitation', () => {
     expect(result.sectionReview).toHaveLength(7);
   });
 
-  it('merges deterministic contact and missing sections into valid Groq content', async () => {
+  it('returns the LLM content without filling empty fields from the rules parser', async () => {
     const text = (await extractPdfText(await readFixture('sample-cv-en.pdf'))).text;
     const sparse = {
       ...validParsedCv,
@@ -297,10 +354,12 @@ describe('parser orchestration and sanitation', () => {
     const fetchImpl = asFetch(async () => jsonResponse(JSON.stringify(sparse)));
     vi.stubGlobal('fetch', fetchImpl);
     const result = await parseCvText(text, { GROQ_API_KEY: 'test-key' });
-    expect(result.method).toBe('groq+rules');
-    expect(result.content.contact.email).toBe('alex.morgan@example.com');
-    expect(result.content.projects.length).toBeGreaterThan(0);
-    expect(result.warnings).toContain(LLM_PARTIAL_WARNING);
+    expect(result.method).toBe('groq');
+    expect(result.content.contact.email).toBe('');
+    expect(result.content.contact.phone).toBe('');
+    expect(result.content.projects).toEqual([]);
+    expect(result.content.skills).toEqual([]);
+    expect(result.content.contact.fullName).toBe('Lê Minh Khôi');
   });
 
   it('falls back on a provider failure and emits a review warning', async () => {
@@ -316,6 +375,38 @@ describe('parser orchestration and sanitation', () => {
     expect(result.content.experience.length).toBeGreaterThan(0);
   });
 
+  it('returns exactly the rules parser content when the LLM fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const text = (await extractPdfText(await readFixture('sample-cv-en.pdf'))).text;
+    const offline = await parseCvText(text, {});
+    vi.stubGlobal(
+      'fetch',
+      asFetch(async () => new Response('unavailable', { status: 503 })),
+    );
+    const failed = await parseCvText(text, { GROQ_API_KEY: 'test-key' });
+    expect(failed.method).toBe('rules-fallback');
+    expect(failed.warnings).toContain(LLM_FALLBACK_WARNING);
+    expect(withoutIds(failed.content)).toEqual(withoutIds(offline.content));
+    const flagged = failed.sectionReview.filter((flag) => flag.needsReview);
+    expect(flagged.length).toBeGreaterThan(0);
+    for (const flag of flagged) {
+      expect(flag.reasons, flag.section).toContain(
+        'The rule-based fallback was used; check this section against the original CV.',
+      );
+    }
+  });
+
+  it('does not report the rules fallback for an offline parse', async () => {
+    const result = await parseCvText('Nguyễn Minh An\nEMAIL: an@example.com', {});
+    expect(result.method).toBe('rules');
+    expect(result.warnings).not.toContain(LLM_FALLBACK_WARNING);
+    expect(
+      result.sectionReview.every(
+        (flag) =>
+          !flag.reasons.some((reason) => reason.startsWith('The rule-based fallback was used')),
+      ),
+    ).toBe(true);
+  });
   it('filters out ungrounded contact links', () => {
     const parsed = normalizeLlmContent({
       ...validParsedCv,

@@ -91,15 +91,18 @@ function parseModelOutput(text: string): ParsedCv {
   return result.data;
 }
 
+/** Lỗi tạm thời: một lần thử lại có thể thành công. */
+export class TransientLlmError extends Error {}
+
 /**
  * Gửi một request chat completion tới Groq, xác thực output và trả về CV.
- * Không tự động retry hoặc sửa output; lỗi sẽ được tầng gọi fallback sang rules.
+ * Không tự động retry hoặc sửa output.
  * @param cvText - Văn bản CV.
  * @param config - Cấu hình Groq.
  * @param requestOptions - Tùy chọn fetch và signal hủy.
  * @returns Promise chứa CV đã qua xác thực.
  */
-export async function parseCvWithLlm(
+async function requestCvOnce(
   cvText: string,
   config: LlmConfig,
   requestOptions: GroqRequestOptions = {},
@@ -145,18 +148,20 @@ export async function parseCvWithLlm(
     if (timeoutSignal.aborted) {
       throw new Error('Groq request timed out.');
     }
-    throw new Error('Could not connect to Groq.');
+    throw new TransientLlmError('Could not connect to Groq.');
   }
 
   if (!response.ok) {
-    throw new Error(`Groq request failed (HTTP ${response.status}).`);
+    const message = `Groq request failed (HTTP ${response.status}).`;
+    if (response.status >= 500) throw new TransientLlmError(message);
+    throw new Error(message);
   }
 
   let responseBody: unknown;
   try {
     responseBody = await response.json();
   } catch {
-    throw new Error('Groq returned an unreadable response.');
+    throw new TransientLlmError('Groq returned an unreadable response.');
   }
 
   const parsedResponse = groqResponseSchema.safeParse(responseBody);
@@ -168,4 +173,24 @@ export async function parseCvWithLlm(
     throw new Error('Groq returned an empty response.');
   }
   return parseModelOutput(text);
+}
+/**
+ * Gửi một request, thử lại đúng một lần nếu lỗi là tạm thời.
+ * Lỗi xác thực, giới hạn, payload quá lớn, hết thời gian và hủy request không được thử lại.
+ * @param cvText - Văn bản CV.
+ * @param config - Cấu hình Groq.
+ * @param requestOptions - Tùy chọn fetch và signal hủy.
+ * @returns Promise chứa CV đã qua xác thực.
+ */
+export async function parseCvWithLlm(
+  cvText: string,
+  config: LlmConfig,
+  requestOptions: GroqRequestOptions = {},
+): Promise<ParsedCv> {
+  try {
+    return await requestCvOnce(cvText, config, requestOptions);
+  } catch (error) {
+    if (!(error instanceof TransientLlmError) || requestOptions.signal?.aborted) throw error;
+    return requestCvOnce(cvText, config, requestOptions);
+  }
 }
