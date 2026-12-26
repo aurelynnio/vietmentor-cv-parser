@@ -9,8 +9,8 @@ const { warmBackendApiMock } = vi.hoisted(() => ({
   warmBackendApiMock: vi.fn<() => Promise<boolean>>(),
 }));
 
-vi.mock('@/lib/backend-api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/backend-api')>();
+vi.mock('@/lib/api/backend-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/backend-api')>();
   return {
     ...actual,
     warmBackendApi: warmBackendApiMock,

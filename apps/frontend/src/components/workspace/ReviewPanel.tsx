@@ -15,10 +15,10 @@ import {
   User,
   Wrench,
 } from 'lucide-react';
-import { AlertBanner } from '@/components/StateViews';
+import { AlertBanner } from '@/components/ui/StateViews';
 import { Button } from '@/components/ui/Fields';
 import { SECTION_LABELS } from '@/lib/constants';
-import { formatFileSize } from '@/lib/file-validation';
+import { formatFileSize } from '@/lib/validation/file-validation';
 import { SECTION_KEYS, type CVData, type ParserUsed, type SectionKey } from '@cv/contracts';
 
 const SECTION_ICONS: Record<SectionKey, ReactNode> = {

@@ -1,12 +1,12 @@
 import { extractLinkItems, extractTextItems, getDocumentProxy, inspectPages } from 'unpdf';
 import { MAX_EXTRACTED_TEXT_CHARS, MAX_PDF_PAGES } from '@cv/contracts';
-import { LOW_TEXT_WARNING_THRESHOLD } from './constants';
-import { PdfExtractionError } from './pdf/errors';
-import type { PdfExtractionResult } from './pdf/types';
+import { LOW_TEXT_WARNING_THRESHOLD } from '../constants';
+import { PdfExtractionError } from './errors';
+import type { PdfExtractionResult } from './types';
 
-export { PDF_ERROR_MESSAGES, PdfExtractionError } from './pdf/errors';
-export type { PdfExtractionErrorCode } from './pdf/errors';
-export type { PdfExtractionResult } from './pdf/types';
+export { PDF_ERROR_MESSAGES, PdfExtractionError } from './errors';
+export type { PdfExtractionErrorCode } from './errors';
+export type { PdfExtractionResult } from './types';
 
 type TextItem = Awaited<ReturnType<typeof extractTextItems>>['items'][number][number];
 type PositionedLine = {

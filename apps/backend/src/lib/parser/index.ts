@@ -8,11 +8,11 @@ import {
   type SectionKey,
   type SectionReviewFlag,
 } from '@cv/contracts';
-import { getLlmConfig, parseCvWithLlm } from './llm-parser';
+import { getLlmConfig, parseCvWithLlm } from './llm/parser';
 import { normalizeLlmContent } from './llm/normalize';
-import { parseCvWithRules } from './fallback-rules';
-import { classifyHeading, detectExplicitSections, normalizeKey } from './sections';
-import { sanitizeLlmContent } from './sanitize';
+import { parseCvWithRules } from './fallback/parse';
+import { classifyHeading, detectExplicitSections, normalizeKey } from './fallback/sections';
+import { sanitizeLlmContent } from './fallback/sanitize';
 
 export interface ParseCvResult {
   content: CVContent;

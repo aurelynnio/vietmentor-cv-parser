@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBackendApiBaseUrl, warmBackendApi } from '@/lib/backend-api';
+import { getBackendApiBaseUrl, warmBackendApi } from '@/lib/api/backend-api';
 
 beforeEach(() => {
   window.sessionStorage.clear();

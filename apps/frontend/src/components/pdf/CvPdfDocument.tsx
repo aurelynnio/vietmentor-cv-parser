@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Document, Font, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import type { CVContent, CVData } from '@cv/contracts';
-import { isSectionEmpty } from '@/lib/cv-validation';
-import { normalizeUrlForHref, validateEmail, validateUrl } from '@/lib/field-validation';
+import { isSectionEmpty } from '@/lib/validation/cv-validation';
+import { normalizeUrlForHref, validateEmail, validateUrl } from '@/lib/validation/field-validation';
 
 export const CV_PDF_FONT_FAMILY = 'NotoSans';
 

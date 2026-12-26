@@ -1,5 +1,5 @@
 import { validateCvContentSemantics } from '@cv/contracts';
-import { cvContentSchema } from '@/lib/storage-schema';
+import { cvContentSchema } from '@/lib/storage/schema';
 
 export const cvEditorSchema = cvContentSchema.superRefine((content, context) => {
   for (const issue of validateCvContentSemantics(content, 'edit')) {

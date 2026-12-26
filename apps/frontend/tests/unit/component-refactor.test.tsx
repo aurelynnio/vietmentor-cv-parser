@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EducationEditor } from '@/components/editors/EducationEditor';
 import { ExperienceEditor } from '@/components/editors/ExperienceEditor';
 import { ProjectsEditor } from '@/components/editors/ProjectsEditor';
@@ -21,7 +21,7 @@ import {
   MAX_FILE_SIZE,
   type CVContent,
 } from '@cv/contracts';
-import { cvEditorSchema } from '@/lib/schema';
+import { cvEditorSchema } from '@/lib/validation/editor-schema';
 
 afterEach(() => cleanup());
 

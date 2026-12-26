@@ -1,6 +1,6 @@
 import { FILE_ERROR_MESSAGES, hasPdfMagicBytes, type CVData } from '@cv/contracts';
 import { validateFileMeta } from '../lib/file-validation';
-import { extractPdfText } from '../lib/pdf-extract';
+import { extractPdfText } from '../lib/pdf/extract';
 import { parseCvText } from '../lib/parser/index';
 import { ApiError } from '../http/api-error';
 

@@ -3,7 +3,7 @@ import {
   classifyHeading,
   detectExplicitSections,
   findLikelyPersonName,
-} from '../../src/lib/parser/sections';
+} from '../../src/lib/parser/fallback/sections';
 
 describe('section heading detection', () => {
   it('maps common English and Vietnamese heading variants', () => {

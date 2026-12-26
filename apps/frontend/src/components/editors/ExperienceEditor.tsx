@@ -2,9 +2,9 @@
 
 import { ArrowDown, ArrowUp, Briefcase, Plus, Trash2 } from 'lucide-react';
 import { useFieldArray, useFormContext, useFormState, useWatch } from 'react-hook-form';
-import { EmptyState } from '@/components/StateViews';
+import { EmptyState } from '@/components/ui/StateViews';
 import { Button, IconButton, TextAreaField, TextField } from '@/components/ui/Fields';
-import { isPresentMarker } from '@/lib/date-utils';
+import { isPresentMarker } from '@/lib/validation/date-utils';
 import { createEmptyExperience, type CVContent } from '@cv/contracts';
 
 export function ExperienceEditor() {

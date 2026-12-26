@@ -2,7 +2,7 @@
 
 import { Plus, Trash2, Wrench } from 'lucide-react';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
-import { EmptyState } from '@/components/StateViews';
+import { EmptyState } from '@/components/ui/StateViews';
 import { Button, IconButton, TextField } from '@/components/ui/Fields';
 import { createEmptySkillGroup, type CVContent } from '@cv/contracts';
 

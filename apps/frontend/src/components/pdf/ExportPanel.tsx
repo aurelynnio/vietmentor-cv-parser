@@ -10,10 +10,14 @@ import {
   Pencil,
   RefreshCw,
 } from 'lucide-react';
-import { AlertBanner, EmptyState, Spinner } from '@/components/StateViews';
+import { AlertBanner, EmptyState, Spinner } from '@/components/ui/StateViews';
 import { Button } from '@/components/ui/Fields';
 import { SECTION_LABELS } from '@/lib/constants';
-import { collectValidationIssues, isCvContentEmpty, isSectionEmpty } from '@/lib/cv-validation';
+import {
+  collectValidationIssues,
+  isCvContentEmpty,
+  isSectionEmpty,
+} from '@/lib/validation/cv-validation';
 import { SECTION_KEYS, type CVData, type SectionKey } from '@cv/contracts';
 
 interface ExportPanelProps {

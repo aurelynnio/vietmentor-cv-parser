@@ -4,7 +4,7 @@ import {
   type ApiErrorEnvelope,
   type ParseSuccessEnvelope,
 } from '@cv/contracts';
-import { PdfExtractionError } from '../lib/pdf-extract';
+import { PdfExtractionError } from '../lib/pdf/extract';
 import { ApiError } from '../http/api-error';
 import { parseUploadedPdf } from '../services/parse-cv.service';
 
