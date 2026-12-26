@@ -7,8 +7,8 @@ import {
   foldText,
   looksLikePersonName,
   normalizeKey,
-} from '../sections';
-import { isPlaceholderValue } from '../sanitize';
+} from './sections';
+import { isPlaceholderValue } from './sanitize';
 import { BULLET_PREFIX, LOCATION_PATTERN, isContactLine, splitHeader } from './text';
 
 /**

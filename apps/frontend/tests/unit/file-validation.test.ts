@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FILE_ERROR_MESSAGES, MAX_FILE_SIZE } from '@cv/contracts';
-import { formatFileSize, validatePdfFile } from '@/lib/file-validation';
+import { formatFileSize, validatePdfFile } from '@/lib/validation/file-validation';
 
 const encoder = new TextEncoder();
 const validHeader = encoder.encode('%PDF-1.7\n');

@@ -6,7 +6,7 @@ import {
   createEmptyExperience,
   createEmptyProject,
 } from '@cv/contracts';
-import { cvEditorSchema } from '@/lib/schema';
+import { cvEditorSchema } from '@/lib/validation/editor-schema';
 
 describe('cvEditorSchema', () => {
   it('accepts optional empty fields and bare valid domains', () => {

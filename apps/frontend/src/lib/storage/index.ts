@@ -1,5 +1,5 @@
 import { STORAGE_KEY, STORAGE_VERSION } from '@/lib/constants';
-import { storedStateSchema } from '@/lib/storage-schema';
+import { storedStateSchema } from '@/lib/storage/schema';
 import type { CVData, SectionKey } from '@cv/contracts';
 import type { WorkflowStep } from '@/lib/workflow';
 

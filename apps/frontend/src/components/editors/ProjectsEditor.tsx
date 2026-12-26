@@ -2,10 +2,10 @@
 
 import { FolderGit2, Plus, Trash2 } from 'lucide-react';
 import { useFieldArray, useFormContext, useFormState, useWatch } from 'react-hook-form';
-import { EmptyState } from '@/components/StateViews';
+import { EmptyState } from '@/components/ui/StateViews';
 import { Button, IconButton, TextAreaField, TextField } from '@/components/ui/Fields';
 import { createEmptyProject, type CVContent } from '@cv/contracts';
-import { isPresentMarker } from '@/lib/date-utils';
+import { isPresentMarker } from '@/lib/validation/date-utils';
 
 export function ProjectsEditor() {
   const { control, getValues, register, setValue } = useFormContext<CVContent>();

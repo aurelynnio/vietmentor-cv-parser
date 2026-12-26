@@ -38,14 +38,14 @@ Running without a key makes no provider request and has no model usage cost. Gro
 
 Environment variables:
 
-| Variable | Purpose |
-| --- | --- |
-| `GROQ_API_KEY` | Server-only Groq credential; empty means offline rules mode. |
-| `GROQ_MODEL` | Structured-output model; defaults to `openai/gpt-oss-120b`. |
-| `LLM_TIMEOUT_MS` | Per-request Groq timeout, default 15 seconds and capped at 60 seconds. |
-| `PORT` / `API_PORT` | Express port; host `PORT` takes precedence, local default is 3001. |
-| `FRONTEND_URLS` | Comma-separated exact browser origins allowed by Express CORS. Do not use `*`. |
-| `TRUST_PROXY_HOPS` | Trusted proxy hops for request IPs; use `0` locally and `1` on Render. |
+| Variable              | Purpose                                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GROQ_API_KEY`        | Server-only Groq credential; empty means offline rules mode.                                                |
+| `GROQ_MODEL`          | Structured-output model; defaults to `openai/gpt-oss-120b`.                                                 |
+| `LLM_TIMEOUT_MS`      | Per-request Groq timeout, default 15 seconds and capped at 60 seconds.                                      |
+| `PORT` / `API_PORT`   | Express port; host `PORT` takes precedence, local default is 3001.                                          |
+| `FRONTEND_URLS`       | Comma-separated exact browser origins allowed by Express CORS. Do not use `*`.                              |
+| `TRUST_PROXY_HOPS`    | Trusted proxy hops for request IPs; use `0` locally and `1` on Render.                                      |
 | `NEXT_PUBLIC_API_URL` | Public Express API origin compiled into the Next.js frontend at build time. Set it before the Vercel build. |
 
 The backend exits at startup when an explicitly configured port, proxy hop count, or provider timeout is malformed. Empty optional provider credentials remain valid and select offline rules mode.
@@ -82,16 +82,16 @@ The column reconstruction approach is informed by the public OpenResume discussi
 
 ## Interview walkthrough
 
-| Start here | Responsibility |
-| --- | --- |
-| `packages/contracts/src/index.ts` | Shared Zod schemas for parsed CVs, saved documents, and API envelopes. Unknown scalar values are `null`; lists use `[]`, so strict LLM output and the editor have one predictable shape. |
-| `apps/backend/src/routes/parse.route.ts` → `controllers/parse.controller.ts` → `services/parse-cv.service.ts` | Express maps the upload request to the parser service and returns the shared success or error envelope. |
-| `apps/backend/src/lib/file-validation.ts` and `pdf-extract.ts` | Enforce upload limits, inspect PDF pages, extract text and contact links, and rebuild reading order across columns. |
-| `apps/backend/src/lib/parser/index.ts` | Orchestrates deterministic extraction, optional Groq output, merging, semantic warnings, and section review flags. |
-| `apps/backend/src/lib/parser/llm-parser.ts` and `fallback-rules.ts` | Groq requests use strict structured output, JSON parsing, and shared Zod validation, with no retry or repair request. The rule parser keeps local use available without an API key. Contact and record parsing live in `parser/fallback/`. |
-| `apps/frontend/src/app/page.tsx`, `components/UploadPanel.tsx`, `ReviewPanel.tsx`, and `EditWorkspace.tsx` | Own the upload → review → edit flow. Section-specific forms live in `components/editors/`. |
-| `apps/frontend/src/lib/storage.ts` and `storage-schema.ts` | Validate, version, and persist the browser draft. The draft stays local to that browser. |
-| `apps/frontend/src/components/pdf/CvPdfDocument.tsx` and `ExportPanel.tsx` | Render the current edited state as a single-column PDF and start the download. |
+| Start here                                                                                                                                           | Responsibility                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/contracts/src/index.ts`                                                                                                                    | Shared Zod schemas for parsed CVs, saved documents, and API envelopes. Unknown scalar values are `null`; lists use `[]`, so strict LLM output and the editor have one predictable shape.                                                   |
+| `apps/backend/src/routes/parse.route.ts` → `controllers/parse.controller.ts` → `services/parse-cv.service.ts`                                        | Express maps the upload request to the parser service and returns the shared success or error envelope.                                                                                                                                    |
+| `apps/backend/src/lib/file-validation.ts` and `pdf/extract.ts`                                                                                       | Enforce upload limits, inspect PDF pages, extract text and contact links, and rebuild reading order across columns.                                                                                                                        |
+| `apps/backend/src/lib/parser/index.ts`                                                                                                               | Orchestrates deterministic extraction, optional Groq output, merging, semantic warnings, and section review flags.                                                                                                                         |
+| `apps/backend/src/lib/parser/llm/parser.ts` and `fallback/parse.ts`                                                                                  | Groq requests use strict structured output, JSON parsing, and shared Zod validation, with no retry or repair request. The rule parser keeps local use available without an API key. Contact and record parsing live in `parser/fallback/`. |
+| `apps/frontend/src/app/page.tsx`, `components/UploadPanel.tsx`, `components/workspace/ReviewPanel.tsx`, and `components/workspace/EditWorkspace.tsx` | Own the upload → review → edit flow. Section-specific forms live in `components/editors/`.                                                                                                                                                 |
+| `apps/frontend/src/lib/storage/index.ts` and `storage/schema.ts`                                                                                     | Validate, version, and persist the browser draft. The draft stays local to that browser.                                                                                                                                                   |
+| `apps/frontend/src/components/pdf/CvPdfDocument.tsx` and `ExportPanel.tsx`                                                                           | Render the current edited state as a single-column PDF and start the download.                                                                                                                                                             |
 
 For a small live change, a dedicated `contact.website` field would touch the shared contact schema, the deterministic and LLM normalization paths, `ContactEditor`, storage validation, PDF rendering, and the relevant parser/editor/export tests. Today, website URLs use the existing `contact.links` list, so the current model does not discard them.
 

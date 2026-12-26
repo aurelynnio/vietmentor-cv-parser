@@ -9,11 +9,11 @@ import {
   validateCvContentSemantics,
 } from '@cv/contracts';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
-import { getLlmConfig, parseCvWithLlm, type LlmConfig } from '../../src/lib/parser/llm-parser';
-import { sanitizeLlmContent } from '../../src/lib/parser/sanitize';
+import { getLlmConfig, parseCvWithLlm, type LlmConfig } from '../../src/lib/parser/llm/parser';
+import { sanitizeLlmContent } from '../../src/lib/parser/fallback/sanitize';
 import { normalizeLlmContent } from '../../src/lib/parser/llm/normalize';
 import { LLM_FALLBACK_WARNING, LLM_PARTIAL_WARNING, parseCvText } from '../../src/lib/parser/index';
-import { extractPdfText } from '../../src/lib/pdf-extract';
+import { extractPdfText } from '../../src/lib/pdf/extract';
 
 const fixturesDir = path.join(process.cwd(), 'tests', 'fixtures');
 const config: LlmConfig = {

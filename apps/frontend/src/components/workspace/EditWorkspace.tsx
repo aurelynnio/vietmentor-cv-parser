@@ -11,12 +11,12 @@ import { ExperienceEditor } from '@/components/editors/ExperienceEditor';
 import { ProjectsEditor } from '@/components/editors/ProjectsEditor';
 import { SkillsEditor } from '@/components/editors/SkillsEditor';
 import { SummaryEditor } from '@/components/editors/SummaryEditor';
-import { SectionNav } from '@/components/SectionNav';
-import { StatusIndicator, type SaveStatus } from '@/components/StatusIndicator';
+import { SectionNav } from '@/components/workspace/SectionNav';
+import { StatusIndicator, type SaveStatus } from '@/components/workspace/StatusIndicator';
 import { Button } from '@/components/ui/Fields';
 import { SECTION_LABELS } from '@/lib/constants';
 import type { CVContent, CVData, SectionKey } from '@cv/contracts';
-import { cvEditorSchema } from '@/lib/schema';
+import { cvEditorSchema } from '@/lib/validation/editor-schema';
 
 const SECTION_DESCRIPTIONS: Record<SectionKey, string> = {
   contact: 'How recruiters reach you. Empty fields are simply left out of the exported PDF.',

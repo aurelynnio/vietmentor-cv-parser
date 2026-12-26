@@ -1,18 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { EditWorkspace } from '@/components/EditWorkspace';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { EditWorkspace } from '@/components/workspace/EditWorkspace';
 import { ExportPanel } from '@/components/pdf/ExportPanel';
-import { ReviewPanel } from '@/components/ReviewPanel';
-import { LoadingWorkspace } from '@/components/StateViews';
-import type { SaveStatus } from '@/components/StatusIndicator';
-import { StepIndicator } from '@/components/StepIndicator';
+import { ReviewPanel } from '@/components/workspace/ReviewPanel';
+import { LoadingWorkspace } from '@/components/ui/StateViews';
+import type { SaveStatus } from '@/components/workspace/StatusIndicator';
+import { StepIndicator } from '@/components/workspace/StepIndicator';
 import { UploadPanel } from '@/components/UploadPanel';
 import type { CVContent, CVData, SectionKey } from '@cv/contracts';
 import { clearState, loadState, saveState } from '@/lib/storage';
 import type { WorkflowStep } from '@/lib/workflow';
-import { warmBackendApi } from '@/lib/backend-api';
+import { warmBackendApi } from '@/lib/api/backend-api';
 
 interface WorkspaceState {
   data: CVData | null;

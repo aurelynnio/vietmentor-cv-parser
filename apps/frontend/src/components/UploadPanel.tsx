@@ -3,12 +3,16 @@
 import { useState } from 'react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
 import { Check, Circle, FileText, LockKeyhole, RefreshCw, UploadCloud } from 'lucide-react';
-import { AlertBanner, Spinner } from '@/components/StateViews';
+import { AlertBanner, Spinner } from '@/components/ui/StateViews';
 import { Button } from '@/components/ui/Fields';
-import { formatFileSize, validatePdfFile } from '@/lib/file-validation';
-import { getBackendApiBaseUrl, PARSE_REQUEST_TIMEOUT_MS, warmBackendApi } from '@/lib/backend-api';
+import { formatFileSize, validatePdfFile } from '@/lib/validation/file-validation';
+import {
+  getBackendApiBaseUrl,
+  PARSE_REQUEST_TIMEOUT_MS,
+  warmBackendApi,
+} from '@/lib/api/backend-api';
 import { FILE_ERROR_MESSAGES, MAX_FILE_SIZE, MAX_FILE_SIZE_MB, type CVData } from '@cv/contracts';
-import { apiErrorResponseSchema, parseSuccessResponseSchema } from '@/lib/api-response-schema';
+import { apiErrorResponseSchema, parseSuccessResponseSchema } from '@/lib/api/response-schema';
 
 type ParseStage = 'idle' | 'validating' | 'processing';
 

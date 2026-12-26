@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { MAX_PDF_PAGES } from '@cv/contracts';
 import * as unpdf from 'unpdf';
-import { extractPdfText } from '../../src/lib/pdf-extract';
+import { extractPdfText } from '../../src/lib/pdf/extract';
 
 vi.mock('unpdf', { spy: true });
 

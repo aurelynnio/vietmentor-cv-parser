@@ -6,7 +6,7 @@ import {
   isDateRangeValid,
   isPresentMarker,
   parseDate,
-} from '@/lib/date-utils';
+} from '@/lib/validation/date-utils';
 
 describe('parseDate', () => {
   it('parses year-only dates', () => {

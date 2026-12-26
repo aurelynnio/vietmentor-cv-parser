@@ -1,8 +1,8 @@
 import { createEmptyContent, createId, type CVContent, type SectionKey } from '@cv/contracts';
 import { classifyHeading, looksLikePersonName, normalizeKey } from './sections';
-import { parseContact } from './fallback/contact';
-import { parseEducation, parseExperience, parseProjects, parseSkills } from './fallback/entries';
-import { cleanLine, isContactLine } from './fallback/text';
+import { parseContact } from './contact';
+import { parseEducation, parseExperience, parseProjects, parseSkills } from './entries';
+import { cleanLine, isContactLine } from './text';
 
 type CoreSectionKey = Exclude<SectionKey, 'additional'>;
 type Blocks = Record<CoreSectionKey, string[]>;

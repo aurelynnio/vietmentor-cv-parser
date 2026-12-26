@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { extractPdfText } from '../../src/lib/pdf-extract';
-import { parseCvWithRules } from '../../src/lib/parser/fallback-rules';
+import { extractPdfText } from '../../src/lib/pdf/extract';
+import { parseCvWithRules } from '../../src/lib/parser/fallback/parse';
 
 const fixturesDir = path.join(process.cwd(), 'tests', 'fixtures');
 
