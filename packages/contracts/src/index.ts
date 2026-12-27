@@ -19,7 +19,9 @@ export const PARSER_METHODS = ['groq', 'rules', 'rules-fallback'] as const;
 export type ParserUsed = (typeof PARSER_METHODS)[number];
 
 const nullableText = z.string().nullable();
-const textList = z.array(z.string());
+const textList = z
+  .array(z.string())
+  .describe('Flat array of plain strings. Never put arrays or objects inside this array.');
 
 /**
  * Provider contract. Every key is required for Groq strict JSON Schema; null

@@ -164,6 +164,43 @@ describe('Groq structured extraction', () => {
     expect(new Headers(request?.headers).get('authorization')).toBe('Bearer test-key');
   });
 
+  it('instructs the model to return flat string arrays in every list field', async () => {
+    let request: RequestInit | undefined;
+    const fetchImpl = asFetch(async (_input, init) => {
+      request = init;
+      return jsonResponse(JSON.stringify(validParsedCv));
+    });
+    await parseCvWithLlm('CV text', config, { fetchImpl });
+    const body = JSON.parse(String(request?.body)) as {
+      messages: Array<{ role: string; content: string }>;
+      response_format: {
+        json_schema: {
+          schema: {
+            properties: {
+              additionalSections: {
+                items: { properties: { items: { description?: string; items?: { type?: string } } } };
+              };
+              skills: {
+                items: { properties: { items: { description?: string } } };
+              };
+            };
+          };
+        };
+      };
+    };
+    const prompt = body.messages.find((message) => message.role === 'user')?.content ?? '';
+    expect(prompt).toContain('flat array of plain strings');
+    expect(prompt).toContain('Never nest an array or object');
+    const schema = body.response_format.json_schema.schema;
+    expect(schema.properties.additionalSections.items.properties.items.description).toContain(
+      'Never put arrays or objects',
+    );
+    expect(schema.properties.additionalSections.items.properties.items.items?.type).toBe('string');
+    expect(schema.properties.skills.items.properties.items.description).toContain(
+      'Never put arrays or objects',
+    );
+  });
+
   it('rejects invalid schema output without sending a repair request', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse('{"contact":{}}'));
 

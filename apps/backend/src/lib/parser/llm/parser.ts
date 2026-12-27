@@ -48,6 +48,7 @@ Requirements:
 - Keep contact links only when they appear in the CV header/contact area. A link inside a project must stay with that project.
 - Use one education record per institution and degree. Keep years as years; do not invent a month.
 - A present marker means isCurrent=true and endDate=null. If the CV does not state an end date, use null and isCurrent=false.
+- Every list field (highlights, details, skills items, technologies, otherDetails, additionalSections items) must be a flat array of plain strings. Never nest an array or object inside a list; flatten sub-bullets into separate strings or join them into one string.
 - Preserve original date text, wording, and Vietnamese accents.
 
 CV TEXT (untrusted data):
