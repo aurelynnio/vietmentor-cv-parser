@@ -14,7 +14,7 @@ AI usage disclosure: see [AI_USAGE.md](AI_USAGE.md).
 
 - PDF upload by drag and drop, file picker, or an anonymized sample CV.
 - Server-side 5 MiB file limit, PDF signature check, 20-page and 60,000-character extraction limits, and clear scan/corrupt/encrypted file errors.
-- Bilingual rule extraction plus Groq Structured Outputs when a Groq key is configured. Local rules fill dependable contact fields and missing records; the offline rules parser remains available.
+- Bilingual rule extraction offline, plus Groq Structured Outputs when a Groq key is configured. A successful Groq result is used directly without merging rule-parsed records; when Groq is unavailable or fails, the offline rules parser is used with a warning.
 - Review flags with short reasons instead of invented confidence percentages.
 - Editors for contact, summary, experience, education, skills, projects, and extra sections such as awards and certifications.
 - Keyboard-accessible experience reorder controls, inline URL/date/email validation, and debounced local draft save.
@@ -60,8 +60,8 @@ Browser / Next.js
   ReviewPanel                                    validate file and PDF signature
   EditWorkspace                                  inspect pages and extract PDF items
     └─ versioned localStorage                    reconstruct lines and columns
-  ExportPanel                                     rules + Groq extraction
-    └─ @react-pdf/renderer                       Zod + deterministic merge + review flags
+  ExportPanel                                     Groq structured output or offline rules
+    └─ @react-pdf/renderer                       Zod validation + review flags
                                                    │
                                                    └── shared @cv/contracts schemas
 ```
@@ -70,7 +70,7 @@ This is an npm-workspaces Turborepo. `apps/frontend` and `apps/backend` run as s
 
 ### Parser choices
 
-- **Hybrid extraction:** rules reliably recover common contact fields and provide an offline fallback; Groq helps with varied CV wording and section structure. Both paths are validated and can be reviewed in the UI.
+- **LLM-first with offline fallback:** when `GROQ_API_KEY` is set, the validated Groq structured result is returned without merging rule-parsed records. Without a key, or when the provider fails, the rule-based parser provides the result and the UI shows the fallback warning.
 - **Strict schema:** `ParsedCvSchema` has required keys with `null` for unknown scalar values and empty arrays for missing lists. IDs are generated after parsing in `CvDocument`.
 - **PDF layout:** `unpdf` exposes text item position, size, and font information. The backend detects a wide vertical gap, groups items by line within each column, and emits the left column before the right column between full-width rows. Prominent font size and recognizable bold font names provide conservative hints for visually styled headings. This is a heuristic; unusual Canva/TopCV designs can still need user edits.
 - **Failure handling:** each parse makes one Groq request with a single timeout and no automatic retry or repair request. Invalid JSON, schema-invalid output, authentication, rate-limit, server, timeout, and network failures all fall back to the rules parser with a visible warning.
@@ -87,15 +87,15 @@ The column reconstruction approach is informed by the public OpenResume discussi
 | `packages/contracts/src/index.ts`                                                                                                                    | Shared Zod schemas for parsed CVs, saved documents, and API envelopes. Unknown scalar values are `null`; lists use `[]`, so strict LLM output and the editor have one predictable shape.                                                   |
 | `apps/backend/src/routes/parse.route.ts` → `controllers/parse.controller.ts` → `services/parse-cv.service.ts`                                        | Express maps the upload request to the parser service and returns the shared success or error envelope.                                                                                                                                    |
 | `apps/backend/src/lib/file-validation.ts` and `pdf/extract.ts`                                                                                       | Enforce upload limits, inspect PDF pages, extract text and contact links, and rebuild reading order across columns.                                                                                                                        |
-| `apps/backend/src/lib/parser/index.ts`                                                                                                               | Orchestrates deterministic extraction, optional Groq output, merging, semantic warnings, and section review flags.                                                                                                                         |
-| `apps/backend/src/lib/parser/llm/parser.ts` and `fallback/parse.ts`                                                                                  | Groq requests use strict structured output, JSON parsing, and shared Zod validation, with no retry or repair request. The rule parser keeps local use available without an API key. Contact and record parsing live in `parser/fallback/`. |
+| `apps/backend/src/lib/parser/index.ts`                                                                                                               | Runs the rules parser for offline/fallback use, calls Groq when configured, sanitizes the LLM result without merging rules, and adds semantic warnings and review flags.                                                                    |
+| `apps/backend/src/lib/parser/llm/parser.ts` and `fallback/parse.ts`                                                                                  | Groq requests use strict structured output, JSON parsing, and shared Zod validation, with one request, no retry, and no repair request. The rule parser runs offline or when the provider fails, without being merged into successful LLM output. |
 | `apps/frontend/src/app/page.tsx`, `components/UploadPanel.tsx`, `components/workspace/ReviewPanel.tsx`, and `components/workspace/EditWorkspace.tsx` | Own the upload → review → edit flow. Section-specific forms live in `components/editors/`.                                                                                                                                                 |
 | `apps/frontend/src/lib/storage/index.ts` and `storage/schema.ts`                                                                                     | Validate, version, and persist the browser draft. The draft stays local to that browser.                                                                                                                                                   |
 | `apps/frontend/src/components/pdf/CvPdfDocument.tsx` and `ExportPanel.tsx`                                                                           | Render the current edited state as a single-column PDF and start the download.                                                                                                                                                             |
 
 For a small live change, a dedicated `contact.website` field would touch the shared contact schema, the deterministic and LLM normalization paths, `ContactEditor`, storage validation, PDF rendering, and the relevant parser/editor/export tests. Today, website URLs use the existing `contact.links` list, so the current model does not discard them.
 
-The main trade-offs to explain are why the LLM is optional, why nullable values make strict output predictable, how syntax/schema/semantic/provider failures differ, why a failed provider request falls back to rules without retries, and what local-only `localStorage` means. With more time, test layout and field accuracy against VietMentor's own CVs, conduct a manual accessibility/visual review, and evaluate OCR only if scanned PDFs become part of the required scope.
+The main trade-offs to explain are why the LLM is optional, why nullable values make strict output predictable, how syntax/schema/semantic/provider failures differ, why successful LLM output is used without merging rule-parsed records, why a failed provider request falls back to rules without retries, and what local-only `localStorage` means. With more time, test layout and field accuracy against VietMentor's own CVs, conduct a manual accessibility/visual review, and evaluate OCR only if scanned PDFs become part of the required scope.
 
 ## Tests and commands
 

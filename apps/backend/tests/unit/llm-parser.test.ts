@@ -206,58 +206,32 @@ describe('Groq structured extraction', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('retries a 5xx response once and returns the recovered content', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
-      .mockResolvedValueOnce(jsonResponse(JSON.stringify(validParsedCv)));
-    await expect(
-      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }),
-    ).resolves.toMatchObject({ summary: 'Kỹ sư phần mềm.' });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
-
-  it('stops after one retry when the provider keeps failing', async () => {
+  it('does not retry a 5xx response', async () => {
     const fetchImpl = vi.fn(async () => new Response('unavailable', { status: 503 }));
     await expect(parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) })).rejects.toThrow(
       'Groq request failed (HTTP 503).',
     );
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
-
-  it('retries a connection failure once', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError('fetch failed'))
-      .mockResolvedValueOnce(jsonResponse(JSON.stringify(validParsedCv)));
-    await expect(
-      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }),
-    ).resolves.toMatchObject({ summary: 'Kỹ sư phần mềm.' });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
-
-  it('retries an unreadable response body once', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValueOnce(new Response('<html>gateway</html>', { status: 200 }))
-      .mockResolvedValueOnce(jsonResponse(JSON.stringify(validParsedCv)));
-    await expect(
-      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) }),
-    ).resolves.toMatchObject({ summary: 'Kỹ sư phần mềm.' });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
-
-  it('does not retry when the client aborts the request', async () => {
-    const controller = new AbortController();
-    const fetchImpl = vi.fn(async () => {
-      controller.abort();
-      throw new TypeError('fetch aborted');
-    });
-    await expect(
-      parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl), signal: controller.signal }),
-    ).rejects.toThrow();
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
+
+  it('does not retry a connection failure', async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new TypeError('fetch failed');
+    });
+    await expect(parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) })).rejects.toThrow(
+      'Could not connect to Groq.',
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry an unreadable response body', async () => {
+    const fetchImpl = vi.fn(async () => new Response('<html>gateway</html>', { status: 200 }));
+    await expect(parseCvWithLlm('CV', config, { fetchImpl: asFetch(fetchImpl) })).rejects.toThrow(
+      'Groq returned an unreadable response.',
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it('times out a pending provider request', async () => {
     const fetchImpl = asFetch(
       (_input, init) =>

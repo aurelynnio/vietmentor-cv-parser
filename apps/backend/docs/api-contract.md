@@ -11,7 +11,7 @@ Browser origins are restricted by the comma-separated `FRONTEND_URLS` environmen
 - Success status: `200`.
 - Rate limit: 20 parse requests per IP in 15 minutes.
 
-The success envelope is `ParseSuccessEnvelopeSchema` from `@cv/contracts`. Its `data` is a `CvDocument`: editable CV content plus parse metadata (`method`, warnings, section review flags, timestamp, and page count). The provider's `ParsedCvSchema` is separate and intentionally contains no client IDs.
+The success envelope is `ParseSuccessEnvelopeSchema` from `@cv/contracts`. Its `data` is a `CvDocument`: editable CV content plus parse metadata (`method`, warnings, section review flags, timestamp, and page count). `method` is one of `groq` (validated LLM output returned without merging rules), `rules` (offline parser), or `rules-fallback` (offline parser used after an LLM failure). The provider's `ParsedCvSchema` is separate and intentionally contains no client IDs.
 
 The document content has `contact`, `summary`, `experience[]`, `education[]`, `skills[]`, `projects[]`, and `additionalSections[]`. Contact links use `{ id, label, url }`; education details and project technologies are arrays. Experience, education, projects, and additional sections carry stable editor IDs. Every user-visible content field is editable and the PDF export reads this same document state.
 

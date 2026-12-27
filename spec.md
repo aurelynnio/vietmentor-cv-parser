@@ -46,7 +46,7 @@ Only the requirements in this part determine whether the submission meets the br
 - [x] Do not commit API keys or secrets. Provide a `.env.example` file.
 - [x] AI tools are allowed, including Claude Code, Cursor, Copilot, ChatGPT, or other tools.
 - [x] Add `AI_USAGE.md` describing which AI tools were used and for which parts.
-- [x] `AI_USAGE.md` includes a real anonymized partial Groq result that was changed by the deterministic merge; the exact field was not retained, so no field-level claim is made.
+- [x] `AI_USAGE.md` describes the AI tools, assisted parts, verification evidence, and the product's runtime handling of LLM output.
 - [ ] The developer must understand every submitted line of code.
 - [ ] After submission, the candidate will attend a **60-minute video call**, demo the app, explain files selected by the interviewer, and make a small live change while screen-sharing.
 
@@ -161,7 +161,7 @@ These choices are **not** extra employer requirements. Swap any library, host, o
 - `ParseSuccessEnvelopeSchema` and `ApiErrorEnvelopeSchema`: shared HTTP response contracts, validated again by the frontend.
 - Shared IDs, upload limits, date helpers, and semantic validation.
 
-The actual model includes `contact.headline` and `contact.links[]`; education `details[]`; projects `description`, `technologies[]`, and `isCurrent`; and `additionalSections[]`. Parser methods are `groq`, `groq+rules`, `rules`, and `rules-fallback`. Keep these names in sync with the shared package instead of duplicating an older app-local schema.
+The actual model includes `contact.headline` and `contact.links[]`; education `details[]`; projects `description`, `technologies[]`, and `isCurrent`; and `additionalSections[]`. Parser methods are `groq`, `rules`, and `rules-fallback`. Keep these names in sync with the shared package instead of duplicating an older app-local schema.
 
 Date checks accept common year, month/year, English month, and Vietnamese month formats. Parse-time issues become warnings; editor-time issues are inline errors. Unusual values remain editable and saveable. Present markers are normalized to `isCurrent: true` and an empty `endDate` for experience, education, and project entries.
 
@@ -219,20 +219,21 @@ Backend configuration is in `apps/backend/.env.example`: `GROQ_API_KEY` (empty f
 ---
 ## B6. Core engineering details (lean by design)
 
-### B6.1 PDF extraction (`apps/backend/src/lib/pdf-extract.ts`)
+### B6.1 PDF extraction (`apps/backend/src/lib/pdf/extract.ts`)
 - `unpdf` inspects page count and extracts positioned text items, font metadata, and link annotations in memory.
 - Text items are grouped by Y into lines, ordered by X within a line, and arranged by detected columns while retaining page boundaries. Font size participates in line grouping and prominent/bold font metadata provides conservative heading hints for the rules parser. This remains a heuristic and needs evaluation against VietMentor's private CV samples.
 - Pages are joined with blank lines and normalized to Unicode NFC. Image-only PDFs return `SCANNED_PDF`; encrypted and corrupt files have separate errors; short text gets a review warning.
 
-### B6.2 Single-model Groq parser (`apps/backend/src/lib/parser/llm-parser.ts`)
+### B6.2 Single-model Groq parser (`apps/backend/src/lib/parser/llm/parser.ts`)
 - Run only when backend `GROQ_API_KEY` is non-empty. Use one configurable `GROQ_MODEL`, strict JSON Schema, low reasoning effort, bounded output, and an explicit timeout.
 - Treat CV text as untrusted content. Preserve wording and language; do not invent IDs or absent facts.
 - Separate transport/provider, syntax, schema, and semantic failures. Safely salvage fenced or surrounded JSON, then validate with shared Zod. Send one provider request with an explicit timeout; do not retry or send repair requests.
+- A successful Groq result is normalized and sanitized without merging rule-parsed content.
 - If configuration or parsing fails, fall back to deterministic rules and return a safe warning. Error messages never include the key, prompt, provider body, or raw CV.
 
 ### B6.3 Deterministic parser and fallback (`apps/backend/src/lib/parser`)
 - The parser uses small modules for bilingual heading detection, contact extraction, experience/education/project entries, and skill groups. Unknown or non-core headings are preserved in `additionalSections`.
-- Rules run locally when no key is configured and provide contact/detail salvage when Groq output is partial. The shared semantic validator adds review warnings without rejecting structurally valid CV content.
+- Rules run locally when no key is configured and when Groq fails. The shared semantic validator adds review warnings without rejecting structurally valid CV content.
 - Keep the implementation explainable; do not force the current parser back into one file or a fixed line count.
 ### B6.4 Vietnamese-safe single-column PDF export (`apps/frontend/src/components/pdf/CvPdfDocument.tsx`)
 - Bundle **static** TrueType weights in `public/fonts/`: `Roboto-Regular.ttf` and `Roboto-Bold.ttf` (or `NotoSans-Regular.ttf` / `NotoSans-Bold.ttf`).
@@ -312,7 +313,7 @@ Compact layout on `360px` (e.g., 2×2 grid or stacked step badges) with `aria-cu
    - `file-validation.test.ts`: valid PDF, uppercase `.PDF`, wrong type/MIME, `> 5 MB`, disguised `.pdf` lacking `%PDF-`, leading-offset `%PDF-`.
    - `date-utils.test.ts`: common formats (`YYYY`, `MM/YYYY`, `YYYY-MM`, `Jan 2023`, `Tháng 3/2023`, `Present`/`Hiện tại`), `"09/2023"` vs `"02/2024"`, year-only end, invalid `end < start`.
    - `fallback-rules.test.ts`: runs compact fallback parser on all 3 CV fixtures — contact, 6 sections, Vietnamese diacritics, `isCurrent: true` / `endDate: ""` normalization, unrecognized header warning.
-   - `llm-parser.test.ts`: mocks the LLM call/SDK — valid JSON, valid structure with quirky email (still accepted!), malformed JSON, invalid structural type rejected by Zod, timeout/abort, HTTP error, fallback to `fallback-rules.ts`.
+   - `llm-parser.test.ts`: mocks `fetch` — strict structured-output request, valid JSON, fenced/surrounded JSON salvage, malformed JSON, schema rejection, one request with timeout/abort and no retry, fallback to `fallback/parse.ts`, and LLM-only output without rule merging.
    - `storage.test.ts`: SSR guard (`window` undefined), save/load round-trip with active step, corrupted JSON recovery, clear.
 3. **Express integration tests (`apps/backend/tests/integration/parse-route.test.ts`):**
    - Calls the real Express `POST /api/parse` route with fixture PDFs (`multipart/form-data`), with the LLM stubbed so tests run **100% offline with zero keys**.
@@ -326,7 +327,7 @@ Compact layout on `360px` (e.g., 2×2 grid or stacked step badges) with `aria-cu
 
 - **`.github/workflows/ci.yml`** (runs on every `push` and `pull_request`, pinned to matching Node LTS): installs once with root `npm ci`, then uses Turborepo root commands for lint, typecheck, unit tests, API integration tests, frontend production build, and Playwright E2E.
 - **`README.md`:** setup, architecture, Vercel/Render dashboard commands and environment variables, trade-offs, and explicit placeholders for the real deployed URL and CI badge.
-- **`AI_USAGE.md`:** tools used, parts assisted, verification workflow, and an anonymized real partial Groq result with the deterministic merge behavior and its evidence limits.
+- **`AI_USAGE.md`:** tools used, parts assisted, verification workflow, and the product's runtime handling of LLM output with its evidence limits.
 - **`.env.example`:** neutral, empty secret values.
 
 Deployment dashboard values are prepared, not applied: Vercel Root Directory `apps/frontend`; Render Root Directory left blank so commands run from the workspace root; Render build `npm ci && npm run typecheck --workspace=@cv/api && npm run build --workspace=@cv/api`; Render start `npm run start --workspace=@cv/api`; health path `/health`.
@@ -342,7 +343,7 @@ Deployment dashboard values are prepared, not applied: Vercel Root Directory `ap
 - [ ] Replace `TODO` markers in `README.md` with the **real** CI status badge and deployed URL.
 - [x] Visually inspect an exported Vietnamese PDF containing `"Lê Minh Khôi — Kỹ sư phần mềm, Đắk Lắk, TP. Hồ Chí Minh (ă â đ ê ô ơ ư ỳ ý ỷ ỹ ỵ Ắ Ẳ Ẵ Ặ)"` and check `360px` mobile width in DevTools (zero horizontal scroll, even with long URLs/emails).
 - [ ] Confirm zero personal CVs or API keys exist in `tests/fixtures/` or git history.
-- [x] Record the real anonymized partial Groq output and deterministic correction in `AI_USAGE.md`; exact field-level diff was not retained.
+- [x] Document the product's runtime handling of LLM output in `AI_USAGE.md` without claiming a field-level diff that was not retained.
 - [ ] Record a **5–10 minute video** (unlisted YouTube, Loom, or Google Drive set to "Anyone with the link can view") covering: intro, live app walkthrough, main technical details, choices/trade-offs, and what you would change with more time.
 - [ ] Practice walking through every file and making a small live edit for the **60-minute video call** (30/100 pts; below 15 = no offer).
 - [ ] Reply to VietMentor's email with all 3 links: public GitHub repo, deployed app, and demo video.
@@ -355,7 +356,7 @@ The phases below describe a sensible implementation order. They do not require s
 
 - **Phase 1 — Monorepo Scaffold & Tooling:** Root npm workspaces, one lockfile, `turbo.json`, and Turbo task scripts; `apps/frontend/` Next.js App Router and `apps/backend/` Express packages; strict TypeScript, Tailwind, `next/font/google` Vietnamese subset, ESLint, Vitest, app-owned `.env.example` files, and root CI.
 - **Phase 2 — Fonts, Shared Schemas, Date Helpers, Upload Validation & Fixtures:** Static Vietnamese TTFs in `apps/frontend/public/fonts/`; provider/editor/API/storage schemas in `packages/contracts/`; date and upload helpers in each app; generate English, Vietnamese, two-column, scanned, and encrypted PDF fixtures and cover validation/date behavior with unit tests.
-- **Phase 3 — PDF Extraction, Single-Model LLM Parser & Compact Fallback:** Backend `unpdf` extraction, one structured-output provider, Zod validation, and `fallback-rules.ts`; fixture-based parser tests mock the provider and run offline.
+- **Phase 3 — PDF Extraction, Single-Model LLM Parser & Compact Fallback:** Backend `unpdf` extraction, one structured-output provider, Zod validation, and `fallback/parse.ts`; fixture-based parser tests mock the provider and run offline.
 - **Phase 4 — Express API & Offline Integration Tests:** `apps/backend/src/routes/parse.route.ts`, upload middleware, controller and service (multipart up to 5 MiB, short-text warning) plus `apps/backend/tests/integration/parse-route.test.ts` for success, fallback, and error paths.
 - **Phase 5 — Frontend Storage, Shell, Upload & Review:** Frontend storage and `storage.test.ts`, step indicator, designed states, Radix confirmation dialog, upload via `react-dropzone`, API warm-up, and review screen. Reload restores Review/Edit state after hydration without overwriting the saved draft.
 - **Phase 6 — Frontend Editors:** React Hook Form `FormProvider` + `zodResolver` + auto-save, section navigation, six required section editors, and preservation/editor support for additional sections. Object entry arrays use `useFieldArray`; simple string arrays keep small field handlers.
