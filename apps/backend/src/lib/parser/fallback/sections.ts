@@ -1,4 +1,10 @@
 import type { SectionKey } from '@cv/contracts';
+import { DEFAULT_PARSER_TUNING, type ParserTuning } from '../../tuning';
+import { normalizeLines } from './text-normalize';
+import { isPlaceholderValue } from './placeholders';
+import { collapseSpacedLetters, foldText, normalizeKey } from './text-utils';
+
+export { collapseSpacedLetters, foldText, normalizeKey };
 
 export type HeadingClassification =
   | { kind: 'section'; section: SectionKey }
@@ -180,41 +186,6 @@ export const ROLE_KEYWORD_PATTERN =
   /\b(developer|engineer|manager|designer|specialist|intern|analyst|consultant|director|teacher|nurse|marketing|sales|fullstack|full-stack|software|frontend|backend|student|university|college|academy|school|polytechnic|company|corporation|technologies|solutions|ltd|llc|inc|group|bank|hospital|center|centre|curriculum|vitae|resume|summary|experience|education|skills|projects|home|about|product|menu|contact|associate|assistant|coordinator|representative|technician|administrator|officer)\b|(?:kỹ sư|ky su|phần mềm|phan mem|lập trình|lap trinh|chuyên viên|chuyen vien|sinh viên|sinh vien|giảng viên|giang vien|quản lý|quan ly|thực tập|thuc tap|học viên|hoc vien|nhân viên|nhan vien|trưởng phòng|truong phong)/i;
 
 /**
- * Bỏ dấu tiếng Việt và chuyển về chữ thường.
- * @param value - Văn bản nguồn.
- * @returns Chuỗi chữ thường không dấu.
- */
-export function foldText(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, 'd')
-    .toLowerCase();
-}
-
-/**
- * Tạo khóa chuẩn hóa để so sánh tiêu đề và nội dung.
- * @param value - Văn bản cần chuẩn hóa.
- * @returns Khóa không dấu, chữ thường và cách từ thống nhất.
- */
-export function normalizeKey(value: string): string {
-  return foldText(collapseSpacedLetters(value))
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-}
-
-/**
- * Ghép các chữ cái bị tách khoảng trắng do định dạng CV.
- * @param value - Văn bản có thể chứa chữ tách rời.
- * @returns Văn bản đã ghép chữ.
- */
-export function collapseSpacedLetters(value: string): string {
-  return value.replace(/(?<![\p{L}\p{N}])(?:\p{L}\s+){2,}\p{L}(?![\p{L}\p{N}])/gu, (match) =>
-    match.replace(/\s+/g, ''),
-  );
-}
-
-/**
  * Loại bỏ ghi chú và hậu tố không thuộc tiêu đề.
  * @param line - Dòng tiêu đề thô.
  * @returns Dòng đã làm sạch.
@@ -325,9 +296,7 @@ export interface ExplicitSectionInfo {
 export function detectExplicitSections(text: string): ExplicitSectionInfo {
   const sections = new Set<SectionKey>();
   const headings: Array<{ section: SectionKey; title: string }> = [];
-  for (const raw of text.normalize('NFC').replace(/\r\n?/g, '\n').split('\n')) {
-    const line = raw.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
-    if (!line) continue;
+  for (const line of normalizeLines(text)) {
     const classification = classifyHeading(line);
     if (classification?.kind === 'section') {
       if (!sections.has(classification.section)) {
@@ -360,12 +329,7 @@ export interface ContactZone {
  * @returns Các dòng liên hệ, văn bản ghép và khóa rút gọn.
  */
 export function extractContactZone(text: string): ContactZone {
-  const lines = text
-    .normalize('NFC')
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map((line) => line.replace(/[\u200B-\u200D\uFEFF]/g, '').trim())
-    .filter(Boolean);
+  const lines = normalizeLines(text);
 
   const zoneLines: string[] = [];
   let seenNonEmpty = 0;
@@ -417,43 +381,124 @@ export function extractContactZone(text: string): ContactZone {
 
 export { compactText };
 
+const CREDENTIAL_SEGMENT_PATTERN =
+  /^(?:(?:[A-Z]\.){2,}[A-Z]*\.?|ph\.?d|mba|bsc|msc|ba|ma|cfa|cpa|pmp|md|rn|eit|pe)$/i;
+
+/**
+ * Tách tên khỏi hậu tố chứng chỉ sau dấu phẩy (ví dụ "Erica Engineer, E.I.T.").
+ * @param line - Dòng văn bản gốc.
+ * @returns Phần tên đã tách hoặc nguyên dòng.
+ */
+function nameSegmentFromLine(line: string): string {
+  const [head, ...rest] = line.split(',');
+  if (rest.length > 0 && CREDENTIAL_SEGMENT_PATTERN.test(rest[0].trim())) return head.trim();
+  return line.trim();
+}
+
+/**
+ * Kiểm tra một dòng có nằm trong vài dòng đầu tài liệu hay không.
+ * @param line - Dòng cần kiểm tra.
+ * @param text - Văn bản CV gốc.
+ * @param tuning - Ngưỡng dò tên lấy từ cấu hình.
+ * @returns true nếu dòng nằm trong những dòng đầu được phép là tên.
+ */
+function isEarlyNameLine(line: string, text: string, tuning: Readonly<ParserTuning>): boolean {
+  const lines = normalizeLines(text);
+  const key = normalizeKey(line);
+  const index = lines.findIndex((entry) => normalizeKey(entry) === key);
+  return index >= 0 && index < tuning.earlyNameLines;
+}
+
+/**
+ * Tìm ứng viên tên người từ một dòng văn bản.
+ * Loại heading đã biết, placeholder, role keyword và dòng không giống tên.
+ * @param rawLine - Dòng văn bản gốc.
+ * @param text - Văn bản CV gốc (dùng để kiểm tra vị trí).
+ * @param tuning - Ngưỡng dò tên lấy từ cấu hình.
+ * @returns Tên đã tinh chỉnh hoặc null.
+ */
+export function nameCandidateFromLine(
+  rawLine: string,
+  text: string,
+  tuning: Readonly<ParserTuning> = DEFAULT_PARSER_TUNING,
+): string | null {
+  const line = nameSegmentFromLine(rawLine);
+  if (!line || line.length > 60) return null;
+  if (!looksLikePersonName(line)) return null;
+  const words = line.split(/\s+/);
+  if (words.length < 2 || words.length > 6) return null;
+  const foldedWords = foldText(line).split(/\s+/);
+  const roleCount = foldedWords.filter((word) => ROLE_KEYWORD_PATTERN.test(word)).length;
+  // Chức danh chỉ được phép xuất hiện tối đa một lần và không phải từ đầu;
+  // nếu không, các dòng như "Senior Software Engineer" sẽ bị nhận nhầm là tên.
+  if (roleCount >= 2 || ROLE_KEYWORD_PATTERN.test(foldedWords[0] ?? '')) return null;
+  const classification = classifyHeading(line);
+  if (classification) {
+    // Heading đã biết không bao giờ là tên. Dòng ASCII thuần thường là tiêu đề
+    // section tiếng Anh; chỉ dòng có ký tự ngoài ASCII (tên tiếng Việt) hoặc
+    // nằm ở vài dòng đầu tài liệu mới được phép là dòng heading unknown.
+    if (classification.kind !== 'unknown') return null;
+    const hasNonAscii = /[^\p{ASCII}]/u.test(line);
+    if (!hasNonAscii && !isEarlyNameLine(line, text, tuning)) return null;
+  }
+  return line;
+}
+
+/**
+ * Kiểm tra chuỗi có trùng một dòng tiêu đề trong văn bản gốc hay không.
+ * Tiêu đề unknown chỉ coi là tiêu đề khi nằm ngoài vài dòng đầu tài liệu.
+ * @param name - Tên cần kiểm tra.
+ * @param text - Văn bản CV gốc.
+ * @param tuning - Ngưỡng dò tên lấy từ cấu hình.
+ * @returns true nếu trùng một dòng tiêu đề trong nguồn.
+ */
+export function matchesSourceHeading(
+  name: string,
+  text: string,
+  tuning: Readonly<ParserTuning> = DEFAULT_PARSER_TUNING,
+): boolean {
+  const key = normalizeKey(name);
+  if (!key) return false;
+  const lines = normalizeLines(text);
+  return lines.some((line, index) => {
+    const classification = classifyHeading(line);
+    if (!classification) return false;
+    // Heading section đã biết không mang `title`, nên đối chiếu với chính dòng đó.
+    const title = 'title' in classification ? classification.title : line;
+    if (normalizeKey(title) !== key) return false;
+    if (classification.kind !== 'unknown') return true;
+    return index >= tuning.earlyNameLines;
+  });
+}
+
 /**
  * Tìm dòng có khả năng là tên người ở phần đầu CV.
  * @param text - Văn bản CV.
+ * @param tuning - Ngưỡng dò tên lấy từ cấu hình.
  * @returns Tên được suy đoán hoặc chuỗi rỗng.
  */
-export function findLikelyPersonName(text: string): string {
-  const lines = text
-    .normalize('NFC')
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map((line) => line.replace(/[\u200B-\u200D\uFEFF]/g, '').trim())
-    .filter(Boolean)
-    .slice(0, 45);
+export function findLikelyPersonName(
+  text: string,
+  tuning: Readonly<ParserTuning> = DEFAULT_PARSER_TUNING,
+): string {
+  const lines = normalizeLines(text).slice(0, 45);
 
   const titleCaseWord = /^[\p{Lu}][\p{L}\p{M}'’.-]*$/u;
-
-  const placeholderNamePattern =
-    /^(?:full name|name|your name|first name last name|ho va ten|ho ten|phone(?: number)?|email(?: address)?|address|location|city,? state.*|linkedin|github|website|portfolio|professional email address|postal address)$/i;
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     if (line.length > 50) continue;
-    if (placeholderNamePattern.test(line.trim())) continue;
+    if (isPlaceholderValue(line)) continue;
     if (/[@|•\d/:]/.test(line)) continue;
-    const classification = classifyHeading(line);
-    if (classification && classification.kind !== 'unknown') continue;
-    const words = line.split(/\s+/);
-    if (words.length < 2 || words.length > 6) continue;
-    if (!looksLikePersonName(line)) continue;
-    if (ROLE_KEYWORD_PATTERN.test(foldText(line))) continue;
-
-    const uppercase = line === line.toUpperCase() && /\p{L}/u.test(line);
+    const candidate = nameCandidateFromLine(line, text, tuning);
+    if (!candidate) continue;
+    const words = candidate.split(/\s+/);
+    const uppercase = candidate === candidate.toUpperCase() && /\p{L}/u.test(candidate);
     const titleCase = words.every((word) =>
       titleCaseWord.test(word.replace(/^[('"]+|[)'",]+$/g, '')),
     );
-    if (uppercase && words.length <= 5) return line;
-    if (titleCase && index < 6) return line;
+    if (uppercase && words.length <= 5) return candidate;
+    if (titleCase && index < 6) return candidate;
   }
 
   return '';

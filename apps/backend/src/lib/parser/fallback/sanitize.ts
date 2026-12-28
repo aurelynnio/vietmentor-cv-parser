@@ -6,54 +6,11 @@ import {
   findLikelyPersonName,
   foldText,
   looksLikePersonName,
+  matchesSourceHeading,
 } from './sections';
-
-const PLACEHOLDER_VALUES = new Set([
-  'fullname',
-  'name',
-  'yourname',
-  'firstnamelastname',
-  'email',
-  'emailaddress',
-  'professionalemailaddress',
-  'phone',
-  'phonenumber',
-  'mobile',
-  'mobilephone',
-  'address',
-  'postaladdress',
-  'location',
-  'city',
-  'citystate',
-  'citystatezip',
-  'citystatezipcode',
-  'linkedin',
-  'github',
-  'website',
-  'portfolio',
-  'jobtitle',
-  'company',
-  'organization',
-  'dateofbirth',
-  'hoten',
-  'hovaten',
-  'sodienthoai',
-  'diachi',
-]);
-
-/**
- * Kiểm tra giá trị có phải placeholder thường gặp trong mẫu CV hay không.
- * @param value - Giá trị cần kiểm tra.
- * @returns true nếu là placeholder hoặc rỗng.
- */
-export function isPlaceholderValue(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return true;
-  if (/\(.*font.*\)/i.test(trimmed)) return true;
-  if (/\boptional\b/i.test(trimmed)) return true;
-  const compact = compactText(trimmed);
-  return !compact || PLACEHOLDER_VALUES.has(compact);
-}
+import { isPlaceholderValue } from './placeholders';
+import { isNameInSource, recoverContactFromSource } from '../contact-recovery';
+import { DEFAULT_PARSER_TUNING, type ParserTuning } from '../../tuning';
 
 /**
  * Kiểm tra tên và địa chỉ có xuất hiện trên cùng một dòng.
@@ -96,22 +53,31 @@ function sanitizeLinks(value: string, zoneCompact: string): string {
  * @param content - Nội dung đã chuẩn hóa từ LLM.
  * @param rawText - Văn bản CV gốc.
  * @param annotatedLinks - Liên kết lấy từ chú thích PDF.
+ * @param tuning - Ngưỡng dò tên lấy từ cấu hình.
  * @returns Nội dung CV đã làm sạch.
  */
 export function sanitizeLlmContent(
   content: CVContent,
   rawText: string,
   annotatedLinks: string[] = [],
+  tuning: Readonly<ParserTuning> = DEFAULT_PARSER_TUNING,
 ): CVContent {
   const zone = extractContactZone(rawText);
   const rawCompact = compactText(rawText);
   const rawDigits = rawText.replace(/\D/g, '');
   const original = content.contact;
+  const recovered = recoverContactFromSource(rawText, annotatedLinks);
 
-  const candidateName = findLikelyPersonName(rawText);
+  const candidateName = findLikelyPersonName(rawText, tuning);
 
   let fullName = original.fullName.trim();
-  if (!fullName || isPlaceholderValue(fullName) || !looksLikePersonName(fullName)) {
+  const llmNameValid =
+    Boolean(fullName) &&
+    !isPlaceholderValue(fullName) &&
+    looksLikePersonName(fullName) &&
+    !matchesSourceHeading(fullName, rawText, tuning) &&
+    isNameInSource(fullName, rawText);
+  if (!llmNameValid) {
     fullName = candidateName;
   } else if (isLocationDerivedName(fullName, original.location, rawText) && candidateName) {
     fullName = candidateName;
@@ -124,7 +90,7 @@ export function sanitizeLlmContent(
     !isValidEmail(email) ||
     !rawCompact.includes(compactText(email))
   ) {
-    email = '';
+    email = recovered.email;
   }
 
   let phone = original.phone.trim();
@@ -136,7 +102,7 @@ export function sanitizeLlmContent(
     phoneDigits.length > 15 ||
     !rawDigits.includes(phoneDigits)
   ) {
-    phone = '';
+    phone = recovered.phone;
   }
 
   let location = original.location.trim();
@@ -169,6 +135,14 @@ export function sanitizeLlmContent(
     }))
     .filter((link) => link.url)
     .map((link) => ({ ...link, id: link.id || createId() }));
+
+  // Bổ sung link deterministic mà LLM bỏ sót (annotation PDF + URL trong contact zone).
+  const seenLinkUrls = new Set(links.map((link) => link.url));
+  for (const link of recovered.links) {
+    if (seenLinkUrls.has(link.url)) continue;
+    seenLinkUrls.add(link.url);
+    links.push({ ...link, id: link.id || createId() });
+  }
 
   return {
     ...content,

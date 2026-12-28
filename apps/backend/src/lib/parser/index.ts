@@ -11,8 +11,12 @@ import {
 import { getLlmConfig, parseCvWithLlm } from './llm/parser';
 import { normalizeLlmContent } from './llm/normalize';
 import { parseCvWithRules } from './fallback/parse';
-import { classifyHeading, detectExplicitSections, normalizeKey } from './fallback/sections';
+import { classifyHeading, detectExplicitSections } from './fallback/sections';
+import { isContactLine } from './fallback/text';
 import { sanitizeLlmContent } from './fallback/sanitize';
+import { isNameInSource } from './contact-recovery';
+import { linkLabelFor } from './fallback/link-label';
+import { DEFAULT_PARSER_TUNING, type ParserTuning } from '../tuning';
 
 export interface ParseCvResult {
   content: CVContent;
@@ -23,8 +27,12 @@ export interface ParseCvResult {
 
 export const LLM_FALLBACK_WARNING =
   'AI-assisted parsing was unavailable, so the built-in rule-based parser was used. Please review the sections carefully.';
-export const LLM_PARTIAL_WARNING =
-  'AI-assisted parsing left some fields empty, so the built-in parser filled in details it could identify. Please review the completed fields.';
+
+export const COVERAGE_WARNING =
+  'Some content from the original CV may not have been extracted. Please review the sections carefully.';
+
+export const UNGROUNDED_NAME_WARNING =
+  'The extracted name could not be verified against the source text. Please review the contact details.';
 
 const SECTION_LABELS: Record<Exclude<SectionKey, 'contact'>, string> = {
   summary: 'Summary',
@@ -35,167 +43,14 @@ const SECTION_LABELS: Record<Exclude<SectionKey, 'contact'>, string> = {
   additional: 'Additional sections',
 };
 
-/**
- * Bổ sung mục mới mà không lặp lại nội dung có sẵn.
- * @param left - Danh sách giữ nguyên.
- * @param right - Danh sách cần bổ sung.
- * @returns Danh sách gộp, giữ thứ tự.
- */
-function uniqueText(left: string[], right: string[]): string[] {
-  const seen = new Set(left.map(normalizeKey));
-  return [
-    ...left,
-    ...right.filter((value) => {
-      const key = normalizeKey(value);
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    }),
-  ];
-}
-
-/**
- * Chọn giá trị bên trái nếu có nội dung, nếu không dùng giá trị bên phải.
- * @param left - Giá trị ưu tiên.
- * @param right - Giá trị dự phòng.
- * @returns Giá trị đã chọn.
- */
-function fillText(left: string, right: string): string {
-  return left.trim() ? left : right;
-}
-
-/**
- * Gộp các record cùng khóa giữa dữ liệu chính và dữ liệu fallback.
- * @param primary - Record từ nguồn chính.
- * @param deterministic - Record từ parser luật.
- * @param keyOf - Hàm tạo khóa.
- * @param merge - Hàm hợp nhất hai record trùng khóa.
- * @returns Danh sách record sau khi gộp.
- */
-function mergeRecords<T extends { id: string }>(
-  primary: T[],
-  deterministic: T[],
-  keyOf: (item: T) => string,
-  merge: (primary: T, deterministic: T) => T,
-): T[] {
-  const result = [...primary];
-  const index = new Map(result.map((item, itemIndex) => [keyOf(item), itemIndex]));
-  for (const item of deterministic) {
-    const key = keyOf(item);
-    if (!key) continue;
-    const matched = index.get(key);
-    if (matched === undefined) {
-      index.set(key, result.length);
-      result.push(item);
-    } else {
-      result[matched] = merge(result[matched], item);
-    }
-  }
-  return result;
-}
-
-/**
- * Bổ sung kết quả LLM bằng dữ liệu trích xuất theo quy tắc.
- * @param primary - Nội dung từ LLM.
- * @param rules - Nội dung trích xuất theo quy tắc.
- * @returns CV đã gộp, ưu tiên email và số điện thoại từ quy tắc.
- */
-function mergeDeterministicContent(primary: CVContent, rules: CVContent): CVContent {
-  const deterministicLinks = rules.contact.links.filter((link) => link.url.trim());
-  const links = mergeRecords(
-    primary.contact.links,
-    deterministicLinks,
-    (link) => normalizeKey(link.url),
-    (fromModel, fromRules) => ({
-      ...fromModel,
-      label: fillText(fromRules.label, fromModel.label),
-      url: fromRules.url,
-    }),
-  );
-
-  return {
-    ...primary,
-    contact: {
-      ...primary.contact,
-      fullName: fillText(primary.contact.fullName, rules.contact.fullName),
-      headline: fillText(primary.contact.headline, rules.contact.headline),
-      email: rules.contact.email || primary.contact.email,
-      phone: rules.contact.phone || primary.contact.phone,
-      location: fillText(primary.contact.location, rules.contact.location),
-      links,
-      otherDetails: uniqueText(primary.contact.otherDetails, rules.contact.otherDetails),
-    },
-    summary: fillText(primary.summary, rules.summary),
-    experience: mergeRecords(
-      primary.experience,
-      rules.experience,
-      (item) => normalizeKey(`${item.company} ${item.role} ${item.startDate}`),
-      (a, b) => ({
-        ...a,
-        company: fillText(a.company, b.company),
-        role: fillText(a.role, b.role),
-        location: fillText(a.location, b.location),
-        startDate: fillText(a.startDate, b.startDate),
-        endDate: fillText(a.endDate, b.endDate),
-        isCurrent: a.isCurrent || b.isCurrent,
-        highlights: uniqueText(a.highlights, b.highlights),
-      }),
-    ),
-    education: mergeRecords(
-      primary.education,
-      rules.education,
-      (item) => normalizeKey(`${item.institution} ${item.degree} ${item.startDate}`),
-      (a, b) => ({
-        ...a,
-        institution: fillText(a.institution, b.institution),
-        degree: fillText(a.degree, b.degree),
-        fieldOfStudy: fillText(a.fieldOfStudy, b.fieldOfStudy),
-        location: fillText(a.location, b.location),
-        startDate: fillText(a.startDate, b.startDate),
-        endDate: fillText(a.endDate, b.endDate),
-        isCurrent: a.isCurrent || b.isCurrent,
-        gpa: fillText(a.gpa, b.gpa),
-        details: uniqueText(a.details, b.details),
-      }),
-    ),
-    skills: mergeRecords(
-      primary.skills,
-      rules.skills,
-      (item) => normalizeKey(item.category),
-      (a, b) => ({ ...a, items: uniqueText(a.items, b.items) }),
-    ),
-    projects: mergeRecords(
-      primary.projects,
-      rules.projects,
-      (item) => normalizeKey(`${item.name} ${item.startDate}`),
-      (a, b) => ({
-        ...a,
-        name: fillText(a.name, b.name),
-        role: fillText(a.role, b.role),
-        description: fillText(a.description, b.description),
-        url: fillText(a.url, b.url),
-        startDate: fillText(a.startDate, b.startDate),
-        endDate: fillText(a.endDate, b.endDate),
-        isCurrent: a.isCurrent || b.isCurrent,
-        technologies: uniqueText(a.technologies, b.technologies),
-        highlights: uniqueText(a.highlights, b.highlights),
-      }),
-    ),
-    additionalSections: mergeRecords(
-      primary.additionalSections,
-      rules.additionalSections,
-      (item) => normalizeKey(item.title),
-      (a, b) => ({
-        ...a,
-        title: fillText(a.title, b.title),
-        items: uniqueText(a.items, b.items),
-      }),
-    ),
-  };
-}
+/** Token ngắn hơn không đủ tin cậy để đếm coverage. */
+const COVERAGE_MIN_TOKEN_CHARS = 4;
+/** Dòng có ít token nội dung hơn ngưỡng này không đủ căn cứ để báo thiếu. */
+const COVERAGE_MIN_LINE_TOKENS = 6;
 
 /**
  * Kiểm tra CV có tiêu đề phần bổ sung hoặc tiêu đề chưa biết hay không.
+ * Chỉ dùng cho rules path; LLM path không dựa vào heading cứng.
  * @param text - Văn bản CV.
  * @returns true nếu phát hiện tiêu đề bổ sung.
  */
@@ -207,11 +62,52 @@ function detectExplicitAdditional(text: string): boolean {
 }
 
 /**
+ * Tách văn bản thành các token đủ dài để đếm độ phủ nội dung.
+ * @param text - Văn bản cần tách token.
+ * @returns Danh sách token đã chuẩn hoá.
+ */
+function tokenizeForCoverage(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((token) => token.length >= COVERAGE_MIN_TOKEN_CHARS);
+}
+
+/**
+ * Đếm số dòng nội dung dài mà phần lớn token không xuất hiện trong output.
+ * Dùng để cảnh báo LLM có thể bỏ sót nội dung, không tự sửa dữ liệu.
+ * @param sourceText - Văn bản CV gốc.
+ * @param outputText - Nội dung output đã serialize.
+ * @param tuning - Ngưỡng coverage lấy từ cấu hình.
+ * @returns Số dòng nội dung thiếu trong output.
+ */
+function countMissingContentLines(
+  sourceText: string,
+  outputText: string,
+  tuning: Readonly<ParserTuning> = DEFAULT_PARSER_TUNING,
+): number {
+  const outputTokens = new Set(tokenizeForCoverage(outputText));
+  let missing = 0;
+  for (const rawLine of sourceText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (line.length < tuning.coverageMinLineChars) continue;
+    // Heading và dòng contact không phản ánh nội dung ngữ nghĩa cần coverage.
+    if (classifyHeading(line) || isContactLine(line)) continue;
+    const tokens = tokenizeForCoverage(line);
+    if (tokens.length < COVERAGE_MIN_LINE_TOKENS) continue;
+    const present = tokens.filter((token) => outputTokens.has(token)).length;
+    if (tokens.length - present > tokens.length * tuning.coverageGapRatio) missing += 1;
+  }
+  return missing;
+}
+
+/**
  * Tạo cờ rà soát cho từng phần dựa trên dữ liệu và cảnh báo.
  * @param content - Nội dung CV đã parse.
  * @param text - Văn bản CV gốc.
  * @param method - Phương pháp parse đã dùng.
  * @param semanticWarnings - Cảnh báo ngữ nghĩa theo phần.
+ * @param useHeadingDetection - Có dùng heading alias cứng không; LLM path không dùng.
  * @returns Danh sách cờ rà soát.
  */
 function createSectionReview(
@@ -219,9 +115,12 @@ function createSectionReview(
   text: string,
   method: ParserUsed,
   semanticWarnings: Array<{ section: SectionKey; message: string }>,
+  useHeadingDetection = true,
 ): SectionReviewFlag[] {
-  const explicit = detectExplicitSections(text).sections;
-  const hasAdditionalHeading = detectExplicitAdditional(text);
+  const explicit = useHeadingDetection
+    ? detectExplicitSections(text).sections
+    : new Set<SectionKey>();
+  const hasAdditionalHeading = useHeadingDetection && detectExplicitAdditional(text);
   return SECTION_KEYS.map((section) => {
     const reasons: string[] = [];
     const contact = content.contact;
@@ -265,6 +164,7 @@ function createSectionReview(
  * @param text - Văn bản nguồn.
  * @param method - Phương pháp parse.
  * @param warnings - Cảnh báo ban đầu.
+ * @param useHeadingDetection - Có dùng heading alias cứng cho review flags không.
  * @returns Kết quả parse hoàn chỉnh.
  */
 function finish(
@@ -272,6 +172,7 @@ function finish(
   text: string,
   method: ParserUsed,
   warnings: string[],
+  useHeadingDetection = true,
 ): ParseCvResult {
   const issues = validateCvContentSemantics(content, 'parse');
   const allWarnings = [
@@ -281,8 +182,30 @@ function finish(
     content,
     method,
     warnings: allWarnings,
-    sectionReview: createSectionReview(content, text, method, issues),
+    sectionReview: createSectionReview(content, text, method, issues, useHeadingDetection),
   };
+}
+
+/**
+ * Tạo kết quả rules kèm các link annotation PDF.
+ * @param text - Văn bản CV.
+ * @param visualHeadingHints - Gợi ý tiêu đề từ bố cục.
+ * @param annotatedLinks - Link từ chú thích PDF.
+ * @returns Nội dung CV theo rules parser.
+ */
+function buildRulesContent(
+  text: string,
+  visualHeadingHints: string[],
+  annotatedLinks: string[],
+  tuning: Readonly<ParserTuning> = DEFAULT_PARSER_TUNING,
+): CVContent {
+  const rules = parseCvWithRules(text, visualHeadingHints, tuning);
+  for (const url of annotatedLinks) {
+    if (!rules.content.contact.links.some((link) => link.url === url)) {
+      rules.content.contact.links.push({ id: createId(), label: linkLabelFor(url), url });
+    }
+  }
+  return rules.content;
 }
 
 /**
@@ -301,32 +224,44 @@ export async function parseCvText(
   visualHeadingHints: string[] = [],
   signal?: AbortSignal,
 ): Promise<ParseCvResult> {
-  const rules = parseCvWithRules(text, visualHeadingHints);
-  for (const url of annotatedLinks) {
-    if (!rules.content.contact.links.some((link) => link.url === url)) {
-      rules.content.contact.links.push({
-        id: createId(),
-        label: /linkedin/i.test(url) ? 'LinkedIn' : /github/i.test(url) ? 'GitHub' : 'Website',
-        url,
-      });
-    }
-  }
+  const tuning = DEFAULT_PARSER_TUNING;
   const config = getLlmConfig(env);
-  if (!config) return finish(rules.content, text, 'rules', []);
+
+  // Rules parser chỉ chạy khi không có LLM hoặc LLM thất bại (fallback).
+  if (!config) {
+    return finish(
+      buildRulesContent(text, visualHeadingHints, annotatedLinks, tuning),
+      text,
+      'rules',
+      [],
+    );
+  }
 
   let llmOutput: ParsedCv;
   try {
     llmOutput = await parseCvWithLlm(text, config, { signal });
   } catch (error) {
     if (signal?.aborted) throw error;
-    return finish(rules.content, text, 'rules-fallback', [LLM_FALLBACK_WARNING]);
+    return finish(
+      buildRulesContent(text, visualHeadingHints, annotatedLinks, tuning),
+      text,
+      'rules-fallback',
+      [LLM_FALLBACK_WARNING],
+    );
   }
 
   const parsed = normalizeLlmContent(llmOutput);
-  const sanitized = sanitizeLlmContent(parsed, text, annotatedLinks);
-  const content = mergeDeterministicContent(sanitized, rules.content);
-  const method: ParserUsed =
-    JSON.stringify(content) === JSON.stringify(sanitized) ? 'groq' : 'groq+rules';
-  const warnings = method === 'groq+rules' ? [LLM_PARTIAL_WARNING] : [];
-  return finish(content, text, method, warnings);
+  const warnings: string[] = [];
+  // Tên LLM trả về phải đối chiếu được với nguồn; nếu không, cảnh báo để người
+  // dùng rà soát (sanitize sẽ thay bằng ứng viên grounded hoặc để rỗng).
+  if (parsed.contact.fullName.trim() && !isNameInSource(parsed.contact.fullName, text)) {
+    warnings.push(UNGROUNDED_NAME_WARNING);
+  }
+  const content = sanitizeLlmContent(parsed, text, annotatedLinks, tuning);
+  const missingLines = countMissingContentLines(text, JSON.stringify(content), tuning);
+  if (missingLines > 0) {
+    warnings.push(COVERAGE_WARNING);
+  }
+
+  return finish(content, text, 'groq', warnings, false);
 }

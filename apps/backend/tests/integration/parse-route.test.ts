@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
 import { parseRateLimit } from '../../src/middleware/parse-rate-limit';
 import { MAX_FILE_SIZE } from '@cv/contracts';
-import { LLM_FALLBACK_WARNING, LLM_PARTIAL_WARNING } from '../../src/lib/parser/index';
+import { LLM_FALLBACK_WARNING } from '../../src/lib/parser/index';
 
 const fixturesDir = path.join(process.cwd(), 'tests', 'fixtures');
 const originalEnv = { ...process.env };
@@ -314,7 +314,7 @@ describe('POST /api/parse integration', () => {
     expect(data.meta.warnings).toContain(LLM_FALLBACK_WARNING);
   });
 
-  it('fills empty LLM sections from rules while keeping non-empty LLM output', async () => {
+  it('returns LLM output as-is without filling empty sections from rules', async () => {
     process.env.GROQ_API_KEY = 'test-key';
     process.env.GROQ_MODEL = 'test-model';
 
@@ -355,17 +355,20 @@ describe('POST /api/parse integration', () => {
     expect(response.status).toBe(200);
     const json = await readJson(response);
     const data = json.data as {
-      contact: { fullName: string; phone: string };
+      contact: { fullName: string; email: string; phone: string };
       skills: Array<{ items: string[] }>;
       projects: Array<{ name: string }>;
       meta: { method: string; warnings: string[] };
     };
 
-    expect(data.contact.fullName).toBe('Lê Minh Khôi');
+    // Tên LLM bịa (không có trong nguồn) bị thay bằng tên grounded từ nguồn;
+    // email/phone LLM bỏ sót được cứu deterministic; sections rỗng giữ nguyên
+    // (không fill từ rules).
+    expect(data.contact.fullName).toBe('Alex Morgan');
+    expect(data.contact.email).toBe('alex.morgan@example.com');
     expect(data.contact.phone).toBe('+1 415 555 0134');
-    expect(data.meta.method).toBe('groq+rules');
-    expect(data.skills.length).toBeGreaterThan(0);
-    expect(data.projects).toHaveLength(1);
-    expect(data.meta.warnings).toContain(LLM_PARTIAL_WARNING);
+    expect(data.meta.method).toBe('groq');
+    expect(data.skills).toEqual([]);
+    expect(data.projects).toEqual([]);
   });
 });

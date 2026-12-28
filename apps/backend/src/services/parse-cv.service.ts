@@ -21,7 +21,7 @@ export async function parseUploadedPdf(
     throw new ApiError('INVALID_PDF_CONTENT', FILE_ERROR_MESSAGES.INVALID_PDF_CONTENT, 400);
   }
 
-  const extracted = await extractPdfText(file.buffer);
+  const extracted = await extractPdfText(file.buffer, { signal });
   const parsed = await parseCvText(
     extracted.text,
     process.env,

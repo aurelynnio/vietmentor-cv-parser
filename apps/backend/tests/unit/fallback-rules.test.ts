@@ -58,7 +58,6 @@ describe('compact rules fallback on anonymized CV fixtures', () => {
     expect(result.content.projects[0].name).toBe('CV Insight');
     expect(result.content.projects[0].description).toBe('');
     expect(result.content.projects[0].highlights).toHaveLength(2);
-    expect(result.warnings).toEqual([]);
   });
 
   it('preserves Vietnamese names, labels, dates and diacritics', async () => {
@@ -216,7 +215,6 @@ describe('compact rules fallback on anonymized CV fixtures', () => {
     expect(result.content.experience).toHaveLength(2);
     expect(result.content.skills.map((group) => group.category)).toEqual(['Languages', 'Music']);
     expect(result.content.education[0].institution).toBe('State University');
-    expect(result.warnings).toEqual([]);
   });
 
   it('recognizes spaced-out Vietnamese headings and keeps unknown blocks out of summary', () => {

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { MAX_PDF_PAGES } from '@cv/contracts';
 import * as unpdf from 'unpdf';
-import { extractPdfText } from '../../src/lib/pdf/extract';
+import { extractPdfText, stripUiJunk } from '../../src/lib/pdf/extract';
 
 vi.mock('unpdf', { spy: true });
 
@@ -82,5 +82,97 @@ describe('PDF text extraction', () => {
 
     const result = await extractPdfText(new Uint8Array(await doc.save()));
     expect(result.visualHeadingHints).toContain('Selected Contributions');
+  });
+});
+
+describe('stripUiJunk', () => {
+  it('removes UI glyphs while preserving line structure and arrows', () => {
+    expect(stripUiJunk('Menu ☰\n✉ a@b.com 📱 +84 900 000 000\n▹ Item ❤')).toBe(
+      'Menu\na@b.com +84 900 000 000\nItem',
+    );
+    expect(stripUiJunk('Lead → Opportunity')).toBe('Lead → Opportunity');
+  });
+});
+
+describe('line reconstruction from positioned text items', () => {
+  async function pdfFromLines(
+    lines: Array<{ text: string; x: number; y: number; extra?: string; extraX?: number }>,
+  ): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([600, 800]);
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    for (const line of lines) {
+      page.drawText(line.text, { x: line.x, y: line.y, size: 12, font });
+      if (line.extra) {
+        page.drawText(line.extra, { x: line.extraX ?? line.x, y: line.y, size: 12, font });
+      }
+    }
+    return new Uint8Array(await doc.save());
+  }
+
+  it('joins adjacent text runs without inserting a space', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([600, 800]);
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    // "Ng" + "uy" sát nhau (gap ~0.2pt < ngưỡng 1.8pt) phải thành "Nguy".
+    const ngWidth = font.widthOfTextAtSize('Ng', 12);
+    page.drawText('Ng', { x: 50, y: 700, size: 12, font });
+    page.drawText('uy', { x: 50 + ngWidth + 0.2, y: 700, size: 12, font });
+    // "Hello" + "World" cách nhau 4pt (> ngưỡng) phải giữ dấu cách.
+    const helloWidth = font.widthOfTextAtSize('Hello ', 12);
+    page.drawText('Hello', { x: 50, y: 650, size: 12, font });
+    page.drawText('World', { x: 50 + helloWidth + 4, y: 650, size: 12, font });
+    const pdf = await doc.save();
+
+    const extracted = await extractPdfText(new Uint8Array(pdf));
+    expect(extracted.text).toContain('Nguy');
+    expect(extracted.text).not.toContain('Ng uy');
+    expect(extracted.text).toContain('Hello World');
+  });
+
+  it('does not split a single-column CV into fake columns', async () => {
+    const lines = Array.from({ length: 10 }, (_, index) => ({
+      text: `Short line number ${index} of the cv`,
+      x: 50,
+      y: 720 - index * 30,
+    }));
+    const extracted = await extractPdfText(await pdfFromLines(lines));
+    const textLines = extracted.text.split('\n').filter(Boolean);
+    // Mỗi dòng nguồn phải giữ nguyên một dòng; không bị tách nhầm sang lane khác.
+    for (const line of lines) {
+      expect(textLines).toContain(line.text);
+    }
+  });
+
+  it('keeps a role and its right-aligned date on one line', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([600, 800]);
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    page.drawText('Senior Engineer', { x: 50, y: 700, size: 12, font });
+    page.drawText('Jan 2023', { x: 400, y: 700, size: 12, font });
+    page.drawText('Other role here', { x: 50, y: 660, size: 12, font });
+    page.drawText('Feb 2024', { x: 400, y: 660, size: 12, font });
+    const pdf = await doc.save();
+
+    const extracted = await extractPdfText(new Uint8Array(pdf));
+    expect(extracted.text).toContain('Senior Engineer Jan 2023');
+    expect(extracted.text).toContain('Other role here Feb 2024');
+  });
+
+  it('separates a real two-column layout into independent lanes', async () => {
+    const lines = [];
+    for (let index = 0; index < 4; index += 1) {
+      lines.push({ text: `Left item number ${index}`, x: 50, y: 700 - index * 40 });
+      lines.push({ text: `Right item number ${index}`, x: 350, y: 700 - index * 40 });
+    }
+    const extracted = await extractPdfText(await pdfFromLines(lines));
+    const textLines = extracted.text.split('\n').filter(Boolean);
+    for (let index = 0; index < 4; index += 1) {
+      expect(textLines).toContain(`Left item number ${index}`);
+      expect(textLines).toContain(`Right item number ${index}`);
+    }
+    expect(
+      textLines.some((line) => line.includes('Left item') && line.includes('Right item')),
+    ).toBe(false);
   });
 });
