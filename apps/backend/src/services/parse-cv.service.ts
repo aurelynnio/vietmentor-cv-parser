@@ -1,5 +1,4 @@
 import { FILE_ERROR_MESSAGES, hasPdfMagicBytes, type CVData } from '@cv/contracts';
-import { getParserTuning } from '../config';
 import { validateFileMeta } from '../lib/file-validation';
 import { extractPdfText } from '../lib/pdf/extract';
 import { parseCvText } from '../lib/parser/index';
@@ -22,11 +21,7 @@ export async function parseUploadedPdf(
     throw new ApiError('INVALID_PDF_CONTENT', FILE_ERROR_MESSAGES.INVALID_PDF_CONTENT, 400);
   }
 
-  const tuning = getParserTuning();
-  const extracted = await extractPdfText(file.buffer, {
-    signal,
-    segmentation: { wordSpaceEm: tuning.wordSpaceEm },
-  });
+  const extracted = await extractPdfText(file.buffer, { signal });
   const parsed = await parseCvText(
     extracted.text,
     process.env,

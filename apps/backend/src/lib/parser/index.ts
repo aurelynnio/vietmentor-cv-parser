@@ -16,7 +16,6 @@ import { isContactLine } from './fallback/text';
 import { sanitizeLlmContent } from './fallback/sanitize';
 import { isNameInSource } from './contact-recovery';
 import { linkLabelFor } from './fallback/link-label';
-import { getParserTuning } from '../../config';
 import { DEFAULT_PARSER_TUNING, type ParserTuning } from '../tuning';
 
 export interface ParseCvResult {
@@ -225,7 +224,7 @@ export async function parseCvText(
   visualHeadingHints: string[] = [],
   signal?: AbortSignal,
 ): Promise<ParseCvResult> {
-  const tuning = getParserTuning(env);
+  const tuning = DEFAULT_PARSER_TUNING;
   const config = getLlmConfig(env);
 
   // Rules parser chỉ chạy khi không có LLM hoặc LLM thất bại (fallback).

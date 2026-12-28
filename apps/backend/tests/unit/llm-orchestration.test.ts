@@ -180,36 +180,4 @@ describe('LLM orchestration', () => {
     expect(additional?.reasons.join(' ')).not.toContain('matching heading');
   });
 
-  it('applies parser tuning per call without leaking it into the next parse', async () => {
-    const sourceText = ['JANE DOE', 'jane@example.com', 'EXPERIENCE', 'Engineer.'].join('\n');
-    vi.stubGlobal(
-      'fetch',
-      groqFetch({
-        contact: {
-          fullName: null,
-          headline: null,
-          email: 'jane@example.com',
-          phone: null,
-          location: null,
-          links: [],
-          otherDetails: [],
-        },
-        summary: null,
-        experience: [],
-        education: [],
-        skills: [],
-        projects: [],
-        additionalSections: [],
-      }),
-    );
-
-    const strict = await parseCvText(sourceText, {
-      GROQ_API_KEY: 'test-key',
-      PARSER_EARLY_NAME_LINES: '0',
-    });
-    expect(strict.content.contact.fullName).toBe('');
-
-    const relaxed = await parseCvText(sourceText, { GROQ_API_KEY: 'test-key' });
-    expect(relaxed.content.contact.fullName).toBe('JANE DOE');
-  });
 });

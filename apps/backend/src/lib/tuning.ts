@@ -1,7 +1,6 @@
 /**
- * Ngưỡng mặc định cho các bước deterministic của parser (dựng lại layout PDF,
- * kiểm tra coverage, dò tên). Đây là các giá trị đã hiệu chỉnh trên corpus và
- * được dùng khi biến môi trường không đặt; env chỉ ghi đè khi cần vận hành.
+ * Ngưỡng cố định cho các bước deterministic của parser (dựng lại layout PDF,
+ * kiểm tra coverage, dò tên). Đây là các giá trị đã hiệu chỉnh trên corpus.
  *
  * Việc phân loại section / trích xuất ngữ nghĩa do LLM đảm nhận (dynamic),
  * còn hình học PDF và các kiểm tra coverage vẫn cần ngưỡng số cố định để

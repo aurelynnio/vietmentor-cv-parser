@@ -46,13 +46,9 @@ Environment variables:
 | `PORT` / `API_PORT`              | Express port; host `PORT` takes precedence, local default is 3001.                                            |
 | `FRONTEND_URLS`                  | Comma-separated exact browser origins allowed by Express CORS. Do not use `*`.                                |
 | `TRUST_PROXY_HOPS`               | Trusted proxy hops for request IPs; use `0` locally and `1` on Render.                                        |
-| `PARSER_WORD_SPACE_EM`           | Optional PDF word-gap reference width in em; calibrated default `0.28`.                                       |
-| `PARSER_COVERAGE_GAP_RATIO`      | Optional fraction of missing content tokens on a long line that triggers the coverage warning; default `0.3`. |
-| `PARSER_COVERAGE_MIN_LINE_CHARS` | Optional minimum line length checked for missing content; default `40`.                                       |
-| `PARSER_EARLY_NAME_LINES`        | Optional opening-line window where an unknown uppercase line may still be a name candidate; default `3`.      |
 | `NEXT_PUBLIC_API_URL`            | Public Express API origin compiled into the Next.js frontend at build time. Set it before the Vercel build.   |
 
-The backend exits at startup when an explicitly configured port, proxy hop count, provider timeout, or `PARSER_*` value is malformed. Empty optional provider credentials remain valid and select offline rules mode. The parser thresholds apply to deterministic PDF reconstruction and guardrails, not to semantic section classification; normal deployments can leave them unset.
+The backend exits at startup when an explicitly configured port, proxy hop count, or provider timeout is malformed. Empty optional provider credentials remain valid and select offline rules mode.
 
 Groq documents `openai/gpt-oss-120b` as supporting strict JSON Schema outputs and low/medium/high reasoning effort. This app asks for low reasoning effort and validates the returned JSON with the shared Zod schema. See [Groq model docs](https://console.groq.com/docs/model/openai/gpt-oss-120b), [Structured Outputs requirements](https://console.groq.com/docs/structured-outputs), and [reasoning controls](https://console.groq.com/docs/api-reference).
 
@@ -75,7 +71,7 @@ This is an npm-workspaces Turborepo. `apps/frontend` and `apps/backend` run as s
 ### Parser choices
 
 - **LLM-first with offline fallback:** when `GROQ_API_KEY` is set, the validated Groq structured result is returned without merging rule-parsed records. Without a key, or when the provider fails, the rule-based parser provides the result and the UI shows the fallback warning.
-- **Semantic vs. deterministic split:** the LLM owns section classification and structured extraction. Deterministic code owns PDF geometry, validation, contact recovery, coverage warnings, and name sanitization. Its calibrated defaults live in `apps/backend/src/lib/tuning.ts` and can be overridden with `PARSER_*` environment variables; they are not hardcoded section labels or semantic presets. The rule parser's heading tables run only as offline/fallback behavior.
+- **Semantic vs. deterministic split:** the LLM owns section classification and structured extraction. Deterministic code owns PDF geometry, validation, contact recovery, coverage warnings, and name sanitization. Its calibrated thresholds live in `apps/backend/src/lib/tuning.ts` as fixed constants; they are not hardcoded section labels or semantic presets. The rule parser's heading tables run only as offline/fallback behavior.
 - **Strict schema:** `ParsedCvSchema` has required keys with `null` for unknown scalar values and empty arrays for missing lists. IDs are generated after parsing in `CvDocument`.
 - **PDF layout:** `unpdf` exposes text item position, size, and font information. The backend detects a wide vertical gap, groups items by line within each column, and emits the left column before the right column between full-width rows. Prominent font size and recognizable bold font names provide conservative hints for visually styled headings. This is a heuristic; unusual Canva/TopCV designs can still need user edits.
 - **Failure handling:** each parse makes one Groq request with a single timeout and no automatic retry or repair request. Invalid JSON, schema-invalid output, authentication, rate-limit, server, timeout, and network failures all fall back to the rules parser with a visible warning.

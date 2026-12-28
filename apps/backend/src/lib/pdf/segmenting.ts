@@ -57,9 +57,8 @@ export interface SegmentationTuning {
 }
 
 /**
- * Bộ ngưỡng phân đoạn mặc định đã đo trên corpus benchmark (xem fix.md P2-1).
- * `wordSpaceEm` có thể ghi đè từ env PARSER_WORD_SPACE_EM; bốn ngưỡng tỷ lệ
- * còn lại là hằng số thuật toán, đổi phải kèm chạy lại test/eval.
+ * Bộ ngưỡng phân đoạn mặc định đã đo trên corpus benchmark.
+ * Đây là hằng số thuật toán cố định; đổi phải kèm chạy lại test/eval.
  */
 export const DEFAULT_SEGMENTATION_TUNING: Readonly<SegmentationTuning> = Object.freeze({
   wordSpaceEm: DEFAULT_PARSER_TUNING.wordSpaceEm,
@@ -120,7 +119,7 @@ export function isLoneVietDiacritic(value: string): boolean {
  * không làm vỡ cách chuẩn hoá này.
  *
  * (Đã thử hiệu chỉnh theo median gap của dòng nhưng gây regression trên các
- * dòng justified có gap không đều — xem ghi chú trong fix.md P2-1.)
+ * dòng justified có gap không đều nên giữ ngưỡng cố định.)
  * @param items - Các item đã sort theo x.
  * @returns Mảng gNorm song song với các biên giữa item (độ dài n-1).
  */
