@@ -8,8 +8,11 @@ import {
   looksLikePersonName,
   normalizeKey,
 } from './sections';
-import { isPlaceholderValue } from './sanitize';
+import { isPlaceholderValue } from './placeholders';
 import { BULLET_PREFIX, LOCATION_PATTERN, isContactLine, splitHeader } from './text';
+import { normalizeLines } from './text-normalize';
+import { linkLabelFor } from './link-label';
+import { DEFAULT_PARSER_TUNING, type ParserTuning } from '../../tuning';
 
 /**
  * Kiểm tra một dòng có giống địa điểm liên hệ độc lập hay không.
@@ -91,16 +94,16 @@ function isUsableWebsite(value: string): boolean {
  * Trích xuất thông tin liên hệ ở đầu CV.
  * @param lines - Các dòng phần đầu và mục liên hệ.
  * @param fullText - Toàn văn CV để đối chiếu.
+ * @param tuning - Ngưỡng dò tên lấy từ cấu hình.
  * @returns Thông tin liên hệ tìm được.
  */
-export function parseContact(lines: string[], fullText: string): CVContent['contact'] {
+export function parseContact(
+  lines: string[],
+  fullText: string,
+  tuning: Readonly<ParserTuning> = DEFAULT_PARSER_TUNING,
+): CVContent['contact'] {
   const contact = createEmptyContent().contact;
-  const rawHeaderLines = fullText
-    .normalize('NFC')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(0, 30);
+  const rawHeaderLines = normalizeLines(fullText).slice(0, 30);
   const firstContentHeading = rawHeaderLines.findIndex((line) => {
     const heading = classifyHeading(line);
     return (
@@ -123,7 +126,7 @@ export function parseContact(lines: string[], fullText: string): CVContent['cont
   const useful = [...new Set([...lines.filter(isContactLine), ...contactLikeRawLines])];
 
   const headerName = nameFromHeaderLines([...lines, ...contactLikeRawLines]);
-  const detectedName = findLikelyPersonName(fullText);
+  const detectedName = findLikelyPersonName(fullText, tuning);
   const firstLine = lines.find((line) => !classifyHeading(line) && !isContactLine(line)) ?? '';
   const fallbackName =
     firstLine &&
@@ -192,14 +195,7 @@ export function parseContact(lines: string[], fullText: string): CVContent['cont
     if (!normalizedUrl) continue;
     if (seenUrls.has(normalizedUrl)) continue;
     seenUrls.add(normalizedUrl);
-    const label = /linkedin/i.test(url)
-      ? 'LinkedIn'
-      : /github/i.test(url)
-        ? 'GitHub'
-        : /portfolio/i.test(url)
-          ? 'Portfolio'
-          : 'Website';
-    contact.links.push({ id: createId(), label, url: normalizedUrl });
+    contact.links.push({ id: createId(), label: linkLabelFor(url), url: normalizedUrl });
   }
 
   contact.otherDetails = useful.filter((line) => {

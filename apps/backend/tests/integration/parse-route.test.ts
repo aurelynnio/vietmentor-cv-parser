@@ -355,14 +355,18 @@ describe('POST /api/parse integration', () => {
     expect(response.status).toBe(200);
     const json = await readJson(response);
     const data = json.data as {
-      contact: { fullName: string; phone: string };
+      contact: { fullName: string; email: string; phone: string };
       skills: Array<{ items: string[] }>;
       projects: Array<{ name: string }>;
       meta: { method: string; warnings: string[] };
     };
 
-    expect(data.contact.fullName).toBe('Lê Minh Khôi');
-    expect(data.contact.phone).toBe('');
+    // Tên LLM bịa (không có trong nguồn) bị thay bằng tên grounded từ nguồn;
+    // email/phone LLM bỏ sót được cứu deterministic; sections rỗng giữ nguyên
+    // (không fill từ rules).
+    expect(data.contact.fullName).toBe('Alex Morgan');
+    expect(data.contact.email).toBe('alex.morgan@example.com');
+    expect(data.contact.phone).toBe('+1 415 555 0134');
     expect(data.meta.method).toBe('groq');
     expect(data.skills).toEqual([]);
     expect(data.projects).toEqual([]);

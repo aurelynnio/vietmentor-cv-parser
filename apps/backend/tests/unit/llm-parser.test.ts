@@ -12,7 +12,11 @@ import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { getLlmConfig, parseCvWithLlm, type LlmConfig } from '../../src/lib/parser/llm/parser';
 import { sanitizeLlmContent } from '../../src/lib/parser/fallback/sanitize';
 import { normalizeLlmContent } from '../../src/lib/parser/llm/normalize';
-import { LLM_FALLBACK_WARNING, parseCvText } from '../../src/lib/parser/index';
+import {
+  LLM_FALLBACK_WARNING,
+  UNGROUNDED_NAME_WARNING,
+  parseCvText,
+} from '../../src/lib/parser/index';
 import { extractPdfText } from '../../src/lib/pdf/extract';
 
 const fixturesDir = path.join(process.cwd(), 'tests', 'fixtures');
@@ -178,7 +182,9 @@ describe('Groq structured extraction', () => {
           schema: {
             properties: {
               additionalSections: {
-                items: { properties: { items: { description?: string; items?: { type?: string } } } };
+                items: {
+                  properties: { items: { description?: string; items?: { type?: string } } };
+                };
               };
               skills: {
                 items: { properties: { items: { description?: string } } };
@@ -366,11 +372,14 @@ describe('parser orchestration and sanitation', () => {
     vi.stubGlobal('fetch', fetchImpl);
     const result = await parseCvText(text, { GROQ_API_KEY: 'test-key' });
     expect(result.method).toBe('groq');
-    expect(result.content.contact.email).toBe('');
-    expect(result.content.contact.phone).toBe('');
+    // Contact LLM bỏ sót được cứu từ nguồn bằng recovery deterministic,
+    // không phải từ rules parser; tên bịa (không có trong nguồn) bị thay.
+    expect(result.content.contact.email).toBe('alex.morgan@example.com');
+    expect(result.content.contact.phone).toBe('+1 415 555 0134');
     expect(result.content.projects).toEqual([]);
     expect(result.content.skills).toEqual([]);
-    expect(result.content.contact.fullName).toBe('Lê Minh Khôi');
+    expect(result.content.contact.fullName).toBe('Alex Morgan');
+    expect(result.warnings).toContain(UNGROUNDED_NAME_WARNING);
   });
 
   it('falls back on a provider failure and emits a review warning', async () => {

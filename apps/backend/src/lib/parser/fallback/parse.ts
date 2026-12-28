@@ -3,6 +3,8 @@ import { classifyHeading, looksLikePersonName, normalizeKey } from './sections';
 import { parseContact } from './contact';
 import { parseEducation, parseExperience, parseProjects, parseSkills } from './entries';
 import { cleanLine, isContactLine } from './text';
+import { normalizeLines } from './text-normalize';
+import { DEFAULT_PARSER_TUNING, type ParserTuning } from '../../tuning';
 
 type CoreSectionKey = Exclude<SectionKey, 'additional'>;
 type Blocks = Record<CoreSectionKey, string[]>;
@@ -37,10 +39,7 @@ function readSections(text: string, visualHeadingHints: string[] = []): ReadSect
   let nonEmptyIndex = 0;
   const visualHeadingKeys = new Set(visualHeadingHints.map((heading) => normalizeKey(heading)));
 
-  for (const raw of text.normalize('NFC').replace(/\r\n?/g, '\n').split('\n')) {
-    const line = raw.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
-    if (!line) continue;
-
+  for (const line of normalizeLines(text)) {
     let classification = classifyHeading(line, visualHeadingKeys.has(normalizeKey(line)));
     if (
       classification?.kind === 'unknown' &&
@@ -113,26 +112,26 @@ function buildIntroSummary(before: string[]): string {
 
 export interface RulesParseResult {
   content: CVContent;
-  warnings: string[];
-  hasSummaryHeading: boolean;
 }
 
 /**
  * Parse CV bằng các quy tắc cục bộ khi không dùng LLM.
  * @param text - Văn bản CV.
  * @param visualHeadingHints - Gợi ý tiêu đề trực quan.
- * @returns Nội dung CV, cảnh báo và trạng thái summary.
+ * @param tuning - Ngưỡng dò tên lấy từ cấu hình.
+ * @returns Nội dung CV.
  */
 export function parseCvWithRules(
   text: string,
   visualHeadingHints: string[] = [],
+  tuning: Readonly<ParserTuning> = DEFAULT_PARSER_TUNING,
 ): RulesParseResult {
   const { before, blocks, hasSummaryHeading, additionalSections } = readSections(
     text,
     visualHeadingHints,
   );
   const content = createEmptyContent();
-  content.contact = parseContact([...before, ...blocks.contact], text);
+  content.contact = parseContact([...before, ...blocks.contact], text, tuning);
   content.summary = blocks.summary.length
     ? blocks.summary.join(' ').replace(/\s+/g, ' ').trim()
     : hasSummaryHeading
@@ -143,5 +142,5 @@ export function parseCvWithRules(
   content.skills = parseSkills(blocks.skills);
   content.projects = parseProjects(blocks.projects);
   content.additionalSections = additionalSections;
-  return { content, warnings: [], hasSummaryHeading };
+  return { content };
 }
