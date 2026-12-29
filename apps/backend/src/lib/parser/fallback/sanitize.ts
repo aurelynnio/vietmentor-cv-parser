@@ -1,5 +1,5 @@
 import type { CVContent } from '@cv/contracts';
-import { createId, isValidEmail } from '@cv/contracts';
+import { createId, isValidEmail, isValidUrl } from '@cv/contracts';
 import {
   compactText,
   extractContactZone,
@@ -42,7 +42,7 @@ function isLocationDerivedName(fullName: string, location: string, rawText: stri
 function sanitizeLinks(value: string, zoneCompact: string): string {
   const trimmed = value.trim();
   if (!trimmed) return '';
-  if (isPlaceholderValue(trimmed)) return '';
+  if (isPlaceholderValue(trimmed) || !isValidUrl(trimmed)) return '';
   const compact = compactText(trimmed.replace(/^https?:\/\//i, ''));
   if (compact.length < 3) return '';
   return zoneCompact.includes(compact) ? trimmed : '';
@@ -120,13 +120,7 @@ export function sanitizeLlmContent(
       return zone.compact.includes(compact);
     });
 
-  const zoneLinks = annotatedLinks.filter((url) => {
-    try {
-      return new URL(/^https?:/i.test(url) ? url : `https://${url}`).hostname.includes('.');
-    } catch {
-      return false;
-    }
-  });
+  const zoneLinks = annotatedLinks.filter((url) => isValidUrl(url));
   const links = original.links
     .map((link) => ({
       ...link,

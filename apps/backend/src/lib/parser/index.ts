@@ -11,12 +11,13 @@ import {
 import { getLlmConfig, parseCvWithLlm } from './llm/parser';
 import { normalizeLlmContent } from './llm/normalize';
 import { parseCvWithRules } from './fallback/parse';
-import { classifyHeading, detectExplicitSections } from './fallback/sections';
+import { classifyHeading, detectExplicitSections, foldText } from './fallback/sections';
 import { isContactLine } from './fallback/text';
 import { sanitizeLlmContent } from './fallback/sanitize';
 import { isNameInSource } from './contact-recovery';
 import { linkLabelFor } from './fallback/link-label';
 import { DEFAULT_PARSER_TUNING, type ParserTuning } from '../tuning';
+import { logEvent } from '../logging';
 
 export interface ParseCvResult {
   content: CVContent;
@@ -33,6 +34,13 @@ export const COVERAGE_WARNING =
 
 export const UNGROUNDED_NAME_WARNING =
   'The extracted name could not be verified against the source text. Please review the contact details.';
+
+export const UNGROUNDED_CONTENT_WARNING =
+  'Some extracted content could not be verified against the original CV. Please review the highlighted sections carefully.';
+
+const UNGROUNDED_SECTION_REASON =
+  'Some text in this section could not be verified against the original CV.';
+const EMPTY_SECTION_SET: ReadonlySet<SectionKey> = new Set();
 
 const SECTION_LABELS: Record<Exclude<SectionKey, 'contact'>, string> = {
   summary: 'Summary',
@@ -101,6 +109,116 @@ function countMissingContentLines(
   return missing;
 }
 
+const GROUNDING_MIN_TOKEN_CHARS = 3;
+
+/**
+ * Tách token chữ/số đã bỏ dấu để đối chiếu nội dung LLM với văn bản nguồn.
+ * @param value - Văn bản cần tách token.
+ * @returns Danh sách token đã chuẩn hoá.
+ */
+function tokenizeForGrounding(value: string): string[] {
+  return foldText(value)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((token) => token.length >= GROUNDING_MIN_TOKEN_CHARS);
+}
+
+/**
+ * Gom các chuỗi hiển thị của một section (trừ contact đã được sanitize riêng).
+ * @param content - Nội dung CV.
+ * @param section - Section cần kiểm tra.
+ * @returns Các chuỗi người dùng nhìn thấy trong section.
+ */
+function sectionTexts(content: CVContent, section: Exclude<SectionKey, 'contact'>): string[] {
+  switch (section) {
+    case 'summary':
+      return [content.summary];
+    case 'experience':
+      return content.experience.flatMap((item) => [
+        item.company,
+        item.role,
+        item.location,
+        item.startDate,
+        item.endDate,
+        ...item.highlights,
+      ]);
+    case 'education':
+      return content.education.flatMap((item) => [
+        item.institution,
+        item.degree,
+        item.fieldOfStudy,
+        item.location,
+        item.startDate,
+        item.endDate,
+        item.gpa,
+        ...item.details,
+      ]);
+    case 'skills':
+      return content.skills.flatMap((group) => [
+        ...(group.category && group.category !== 'General' ? [group.category] : []),
+        ...group.items,
+      ]);
+    case 'projects':
+      return content.projects.flatMap((item) => [
+        item.name,
+        item.role,
+        item.description,
+        item.url,
+        item.startDate,
+        item.endDate,
+        ...item.technologies,
+        ...item.highlights,
+      ]);
+    case 'additional':
+      return content.additionalSections.flatMap((item) => [item.title, ...item.items]);
+  }
+}
+
+/**
+ * Tìm các section không-contact có token không xuất hiện trong văn bản CV gốc.
+ * Đây là kiểm tra cảnh báo thận trọng, không sửa hay trộn dữ liệu rules vào output LLM.
+ * @param content - Nội dung LLM đã chuẩn hoá và sanitize.
+ * @param sourceText - Văn bản CV gốc.
+ * @returns Tập section cần người dùng rà soát.
+ */
+function findUngroundedSections(
+  content: CVContent,
+  sourceText: string,
+): Set<SectionKey> {
+  const sourceTokens = new Set(tokenizeForGrounding(sourceText));
+  const sourceCompact = foldText(sourceText).replace(/[^\p{L}\p{N}]+/gu, '');
+  const ungrounded = new Set<SectionKey>();
+
+  for (const section of SECTION_KEYS) {
+    if (section === 'contact') continue;
+    const tokens = sectionTexts(content, section).flatMap(tokenizeForGrounding);
+    const hasUnknownToken = tokens.some(
+      (token) => !sourceTokens.has(token) && !sourceCompact.includes(token),
+    );
+    if (hasUnknownToken) ungrounded.add(section);
+  }
+  return ungrounded;
+}
+
+/**
+ * Phân loại lỗi LLM thành mã an toàn để log, không log message/body/nội dung.
+ * @param error - Lỗi do provider hoặc parser ném ra.
+ * @returns Mã lý do ngắn.
+ */
+function classifyLlmFailure(error: unknown): string {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'Groq request timed out.') return 'timeout';
+  if (message === 'Groq request was cancelled.') return 'cancelled';
+  if (message === 'Could not connect to Groq.') return 'network';
+  if (message === 'Groq returned invalid JSON.') return 'invalid_json';
+  if (message === 'Groq output failed CV schema validation.') return 'schema_validation';
+  if (message === 'Groq returned an unreadable response.') return 'unreadable_response';
+  if (message === 'Groq returned an unexpected response shape.') return 'unexpected_response_shape';
+  if (message === 'Groq returned an empty response.') return 'empty_response';
+  const httpMatch = /^Groq request failed \(HTTP (\d{3})\)\.$/.exec(message);
+  if (httpMatch) return `http_${httpMatch[1]}`;
+  return 'unknown';
+}
+
 /**
  * Tạo cờ rà soát cho từng phần dựa trên dữ liệu và cảnh báo.
  * @param content - Nội dung CV đã parse.
@@ -108,6 +226,7 @@ function countMissingContentLines(
  * @param method - Phương pháp parse đã dùng.
  * @param semanticWarnings - Cảnh báo ngữ nghĩa theo phần.
  * @param useHeadingDetection - Có dùng heading alias cứng không; LLM path không dùng.
+ * @param ungroundedSections - Các section có nội dung LLM không đối chiếu được nguồn.
  * @returns Danh sách cờ rà soát.
  */
 function createSectionReview(
@@ -116,6 +235,7 @@ function createSectionReview(
   method: ParserUsed,
   semanticWarnings: Array<{ section: SectionKey; message: string }>,
   useHeadingDetection = true,
+  ungroundedSections: ReadonlySet<SectionKey> = EMPTY_SECTION_SET,
 ): SectionReviewFlag[] {
   const explicit = useHeadingDetection
     ? detectExplicitSections(text).sections
@@ -151,6 +271,9 @@ function createSectionReview(
     for (const issue of semanticWarnings.filter((item) => item.section === section)) {
       reasons.push(issue.message);
     }
+    if (ungroundedSections.has(section)) {
+      reasons.push(UNGROUNDED_SECTION_REASON);
+    }
     if (method === 'rules-fallback' && section !== 'additional') {
       reasons.push('The rule-based fallback was used; check this section against the original CV.');
     }
@@ -165,6 +288,7 @@ function createSectionReview(
  * @param method - Phương pháp parse.
  * @param warnings - Cảnh báo ban đầu.
  * @param useHeadingDetection - Có dùng heading alias cứng cho review flags không.
+ * @param ungroundedSections - Các section có nội dung LLM không đối chiếu được nguồn.
  * @returns Kết quả parse hoàn chỉnh.
  */
 function finish(
@@ -173,6 +297,7 @@ function finish(
   method: ParserUsed,
   warnings: string[],
   useHeadingDetection = true,
+  ungroundedSections: ReadonlySet<SectionKey> = EMPTY_SECTION_SET,
 ): ParseCvResult {
   const issues = validateCvContentSemantics(content, 'parse');
   const allWarnings = [
@@ -182,7 +307,14 @@ function finish(
     content,
     method,
     warnings: allWarnings,
-    sectionReview: createSectionReview(content, text, method, issues, useHeadingDetection),
+    sectionReview: createSectionReview(
+      content,
+      text,
+      method,
+      issues,
+      useHeadingDetection,
+      ungroundedSections,
+    ),
   };
 }
 
@@ -238,10 +370,15 @@ export async function parseCvText(
   }
 
   let llmOutput: ParsedCv;
+  const llmStartedAt = Date.now();
   try {
     llmOutput = await parseCvWithLlm(text, config, { signal });
   } catch (error) {
     if (signal?.aborted) throw error;
+    logEvent('warn', 'parse.llm_fallback', {
+      reason: classifyLlmFailure(error),
+      durationMs: Date.now() - llmStartedAt,
+    });
     return finish(
       buildRulesContent(text, visualHeadingHints, annotatedLinks, tuning),
       text,
@@ -262,6 +399,10 @@ export async function parseCvText(
   if (missingLines > 0) {
     warnings.push(COVERAGE_WARNING);
   }
+  const ungroundedSections = findUngroundedSections(content, text);
+  if (ungroundedSections.size > 0) {
+    warnings.push(UNGROUNDED_CONTENT_WARNING);
+  }
 
-  return finish(content, text, 'groq', warnings, false);
+  return finish(content, text, 'groq', warnings, false, ungroundedSections);
 }

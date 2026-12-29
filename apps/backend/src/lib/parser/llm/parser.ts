@@ -14,6 +14,9 @@ Set isCurrent only when the CV explicitly indicates the role, study, or project 
 
 const MAX_OUTPUT_TOKENS = 16_384;
 
+// Schema JSON tĩnh cho Structured Outputs; tạo một lần thay vì mỗi request.
+const PARSED_CV_JSON_SCHEMA = z.toJSONSchema(ParsedCvSchema, { target: 'draft-7' });
+
 const groqResponseSchema = z
   .object({
     choices: z
@@ -133,7 +136,7 @@ export async function parseCvWithLlm(
           json_schema: {
             name: 'parsed_cv',
             strict: true,
-            schema: z.toJSONSchema(ParsedCvSchema, { target: 'draft-7' }),
+            schema: PARSED_CV_JSON_SCHEMA,
           },
         },
       }),

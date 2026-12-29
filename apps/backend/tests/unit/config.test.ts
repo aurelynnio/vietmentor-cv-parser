@@ -16,10 +16,23 @@ describe('backend configuration', () => {
     expect(getBackendConfig({ LLM_TIMEOUT_MS: '999999' }).llmTimeoutMs).toBe(60_000);
   });
 
+  it('defaults to one trusted proxy hop on Render and lets explicit config win', () => {
+    expect(getBackendConfig({ RENDER: 'true' }).trustProxyHops).toBe(1);
+    expect(getBackendConfig({ RENDER_SERVICE_ID: 'srv-123' }).trustProxyHops).toBe(1);
+    expect(
+      getBackendConfig({ RENDER: 'true', TRUST_PROXY_HOPS: '0' }).trustProxyHops,
+    ).toBe(0);
+    expect(
+      getBackendConfig({ RENDER: 'true', TRUST_PROXY_HOPS: '2' }).trustProxyHops,
+    ).toBe(2);
+    expect(getBackendConfig({}).trustProxyHops).toBe(0);
+  });
+
   it.each([
     ['PORT', { PORT: 'not-a-port' }],
     ['API_PORT', { API_PORT: '65536' }],
     ['TRUST_PROXY_HOPS', { TRUST_PROXY_HOPS: '-1' }],
+    ['TRUST_PROXY_HOPS', { TRUST_PROXY_HOPS: '11' }],
     ['LLM_TIMEOUT_MS', { LLM_TIMEOUT_MS: '0' }],
     ['LLM_TIMEOUT_MS', { LLM_TIMEOUT_MS: '1.5' }],
   ])('rejects an invalid %s value', (name, env) => {

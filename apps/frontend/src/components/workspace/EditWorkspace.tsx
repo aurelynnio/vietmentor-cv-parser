@@ -53,6 +53,26 @@ function getContent(data: CVData): CVContent {
   };
 }
 
+function isSameValue(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (typeof left !== 'object' || left === null || typeof right !== 'object' || right === null) {
+    return false;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    return left.every((value, index) => isSameValue(value, right[index]));
+  }
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
+  const leftKeys = Object.keys(leftRecord);
+  if (leftKeys.length !== Object.keys(rightRecord).length) return false;
+  return leftKeys.every(
+    (key) =>
+      Object.prototype.hasOwnProperty.call(rightRecord, key) &&
+      isSameValue(leftRecord[key], rightRecord[key]),
+  );
+}
+
 export function EditWorkspace({
   data,
   activeSection,
@@ -74,17 +94,20 @@ export function EditWorkspace({
   useWatch({ control: form.control });
   const watchedContent = getValues();
   const onContentChangeRef = useRef(onContentChange);
-  const lastEmittedSnapshot = useRef(JSON.stringify(content));
+  // So sánh cấu trúc với bản chụp thay vì JSON.stringify toàn bộ CV mỗi lần gõ.
+  const lastEmittedContent = useRef<CVContent>(structuredClone(content));
 
   useEffect(() => {
     onContentChangeRef.current = onContentChange;
   }, [onContentChange]);
 
   useEffect(() => {
-    const incomingSnapshot = JSON.stringify(content);
-    const currentSnapshot = JSON.stringify(getValues());
-    if (incomingSnapshot !== currentSnapshot && incomingSnapshot !== lastEmittedSnapshot.current) {
-      lastEmittedSnapshot.current = incomingSnapshot;
+    const current = getValues();
+    if (
+      !isSameValue(content, current) &&
+      !isSameValue(content, lastEmittedContent.current)
+    ) {
+      lastEmittedContent.current = structuredClone(content);
       reset(content);
     }
   }, [content, getValues, reset]);
@@ -94,10 +117,9 @@ export function EditWorkspace({
     // reset effect above runs in this same commit, the snapshot is stale and
     // would otherwise emit the previous content back to the parent.
     const latest = getValues();
-    const nextSnapshot = JSON.stringify(latest);
-    if (nextSnapshot === lastEmittedSnapshot.current) return;
+    if (isSameValue(latest, lastEmittedContent.current)) return;
 
-    lastEmittedSnapshot.current = nextSnapshot;
+    lastEmittedContent.current = structuredClone(latest);
     onContentChangeRef.current(latest);
   }, [watchedContent, getValues]);
 

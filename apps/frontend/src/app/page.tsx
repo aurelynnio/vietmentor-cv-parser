@@ -24,16 +24,20 @@ interface WorkspaceState {
 
 const emptySubscribe = () => () => {};
 
+function createEmptyWorkspaceState(): WorkspaceState {
+  return {
+    data: null,
+    activeStep: 'upload',
+    activeSection: 'contact',
+    saveStatus: 'idle',
+    savedAt: null,
+  };
+}
+
 function getInitialWorkspaceState(): WorkspaceState {
   const saved = loadState();
   if (!saved) {
-    return {
-      data: null,
-      activeStep: 'upload',
-      activeSection: 'contact',
-      saveStatus: 'idle',
-      savedAt: null,
-    };
+    return createEmptyWorkspaceState();
   }
 
   return {
@@ -63,7 +67,10 @@ function CvWorkspace() {
   // Flush the latest saved CV on pagehide so a fast tab close/reload never loses edits.
   useEffect(() => {
     const handlePageHide = () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
       const current = latestRef.current;
       if (!current.data) return;
       saveState({
@@ -76,7 +83,10 @@ function CvWorkspace() {
     window.addEventListener('pagehide', handlePageHide);
     return () => {
       window.removeEventListener('pagehide', handlePageHide);
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -138,16 +148,16 @@ function CvWorkspace() {
   };
 
   const handleConfirmReplace = () => {
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
     clearState();
+    const nextState = createEmptyWorkspaceState();
+    // Cập nhật ref đồng bộ để pagehide ngay sau khi xoá không ghi đè lại draft cũ.
+    latestRef.current = nextState;
     setConfirmReplaceOpen(false);
-    setState({
-      data: null,
-      activeStep: 'upload',
-      activeSection: 'contact',
-      saveStatus: 'idle',
-      savedAt: null,
-    });
+    setState(nextState);
   };
 
   const hasData = state.data !== null;

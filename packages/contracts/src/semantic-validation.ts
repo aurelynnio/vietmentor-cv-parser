@@ -12,15 +12,67 @@ export interface CvSemanticIssue {
 export type CvValidationMode = 'parse' | 'edit';
 
 function isValidHostname(hostname: string): boolean {
+  if (!hostname || hostname.length > 253) return false;
   const labels = hostname.split('.');
   if (labels.length < 2) return false;
-  if (labels.some((label) => !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label))) return false;
+  if (
+    labels.some(
+      (label) =>
+        label.length === 0 ||
+        label.length > 63 ||
+        !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label),
+    )
+  ) {
+    return false;
+  }
   return (labels[labels.length - 1] ?? '').length >= 2;
 }
 
+/**
+ * Chuyển hostname quốc tế (IDN) sang dạng punycode ASCII qua URL parser.
+ * @param hostname - Hostname người dùng nhập, có thể chứa ký tự Unicode.
+ * @returns Hostname ASCII hoặc null nếu không hợp lệ.
+ */
+function toAsciiHostname(hostname: string): string | null {
+  if (!hostname || /[\s/\\:@?#[\]]/.test(hostname)) return null;
+  try {
+    const url = new URL(`http://${hostname}`);
+    if (
+      url.username ||
+      url.password ||
+      url.port ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash
+    ) {
+      return null;
+    }
+    return url.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+const EMAIL_LOCAL_PATTERN = /^[\p{L}\p{N}!#$%&'*+/=?^_`{|}~.-]+$/u;
+
 export function isValidEmail(value: string): boolean {
-  const match = /^[\w.+-]+@([\w.-]+\.[A-Za-z]{2,})$/.exec(value.trim());
-  return Boolean(match && isValidHostname(match[1] ?? ''));
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 254 || /\s/.test(trimmed)) return false;
+  const at = trimmed.indexOf('@');
+  if (at <= 0 || at !== trimmed.lastIndexOf('@')) return false;
+  const local = trimmed.slice(0, at);
+  const domain = trimmed.slice(at + 1);
+  if (local.length > 64 || domain.length > 253) return false;
+  if (
+    !EMAIL_LOCAL_PATTERN.test(local) ||
+    local.startsWith('.') ||
+    local.endsWith('.') ||
+    local.includes('..')
+  ) {
+    return false;
+  }
+  const asciiHostname = toAsciiHostname(domain);
+  return asciiHostname !== null && isValidHostname(asciiHostname);
 }
 
 export function isValidUrl(value: string): boolean {

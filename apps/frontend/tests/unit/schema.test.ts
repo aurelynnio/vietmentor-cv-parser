@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DATE_FORMAT_HINT,
+  MAX_CV_FIELD_CHARS,
+  MAX_CV_LIST_ITEMS,
   createEmptyContent,
   createEmptyEducation,
   createEmptyExperience,
@@ -129,6 +131,25 @@ describe('cvEditorSchema', () => {
         'projects.0.endDate',
       ]),
     );
+  });
+
+  it('rejects oversized editor/storage content while keeping realistic values valid', () => {
+    const content = createEmptyContent();
+    content.summary = 'a'.repeat(MAX_CV_FIELD_CHARS);
+    expect(cvEditorSchema.safeParse(content).success).toBe(true);
+
+    content.summary = 'a'.repeat(MAX_CV_FIELD_CHARS + 1);
+    expect(cvEditorSchema.safeParse(content).success).toBe(false);
+
+    const withTooManyItems = createEmptyContent();
+    withTooManyItems.skills = [
+      {
+        id: 'skill-1',
+        category: 'Tools',
+        items: Array.from({ length: MAX_CV_LIST_ITEMS + 1 }, (_, index) => `Tool ${index}`),
+      },
+    ];
+    expect(cvEditorSchema.safeParse(withTooManyItems).success).toBe(false);
   });
 
   it('does not surface edit-mode warnings as hidden field errors', () => {

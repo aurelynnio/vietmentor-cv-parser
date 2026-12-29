@@ -427,6 +427,36 @@ describe('parser orchestration and sanitation', () => {
       ),
     ).toBe(true);
   });
+  it('drops invalid contact and project URLs instead of retaining raw invalid text', () => {
+    const parsed = normalizeLlmContent({
+      ...validParsedCv,
+      contact: {
+        ...validParsedCv.contact,
+        links: [
+          { label: 'Bad', url: 'javascript:alert(1)' },
+          { label: 'GitHub', url: 'github.com/leminhkhoi' },
+        ],
+      },
+      projects: [
+        {
+          ...validParsedCv.projects[0]!,
+          url: 'not a url at all',
+        },
+      ],
+    });
+    const safe = sanitizeLlmContent(
+      parsed,
+      'Lê Minh Khổi\nkhoi@example.com\ngithub.com/leminhkhoi',
+      ['javascript:alert(1)', 'https://github.com/leminhkhoi'],
+    );
+
+    const linkUrls = safe.contact.links.map((link) => link.url);
+    expect(linkUrls).toContain('github.com/leminhkhoi');
+    expect(linkUrls).not.toContain('javascript:alert(1)');
+    expect(linkUrls.every((url) => !url.toLowerCase().startsWith('javascript:'))).toBe(true);
+    expect(safe.projects[0]?.url).toBe('');
+  });
+
   it('filters out ungrounded contact links', () => {
     const parsed = normalizeLlmContent({
       ...validParsedCv,

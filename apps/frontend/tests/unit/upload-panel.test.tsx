@@ -150,4 +150,114 @@ describe('UploadPanel parse flow', () => {
       false,
     );
   });
+
+  it('lets the user cancel an in-flight parse without showing an error', async () => {
+    const onParsed = vi.fn();
+    let capturedSignal: AbortSignal | undefined;
+    const fetchMock = vi.fn<typeof fetch>((_input, init) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(<UploadPanel onParsed={onParsed} />);
+    selectPdf(container);
+
+    await screen.findByRole('list', { name: 'Parsing progress' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('list', { name: 'Parsing progress' })).toBeNull();
+    });
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(onParsed).not.toHaveBeenCalled();
+    expect(screen.queryByText(/couldn’t use that file/i)).toBeNull();
+    expect(screen.getByRole('button', { name: /drop your cv here/i })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
+  it('hides Try again for non-retryable upload errors', async () => {
+    const onParsed = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 'INVALID_FILE_TYPE',
+              message: 'Only PDF files (.pdf) are supported.',
+            },
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } },
+        ),
+      ),
+    );
+
+    const { container } = render(<UploadPanel onParsed={onParsed} />);
+    selectPdf(container);
+
+    await screen.findByText('Only PDF files (.pdf) are supported.');
+    expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /choose another file/i })).toBeTruthy();
+    expect(onParsed).not.toHaveBeenCalled();
+  });
+
+  it('shows manual Try again for retryable errors and retries only when clicked', async () => {
+    const onParsed = vi.fn();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('unavailable', { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(<UploadPanel onParsed={onParsed} />);
+    selectPdf(container);
+
+    const retry = await screen.findByRole('button', { name: /try again/i });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(retry);
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+    expect(onParsed).not.toHaveBeenCalled();
+  });
+
+  it('sends the optional access token header when configured', async () => {
+    vi.stubEnv('NEXT_PUBLIC_API_ACCESS_TOKEN', 'shared-token');
+    const onParsed = vi.fn();
+    const data = {
+      ...createEmptyContent(),
+      meta: {
+        fileName: 'cv.pdf',
+        fileSize: 123,
+        method: 'rules',
+        warnings: [],
+        sectionReview: [],
+        parsedAt: '2026-12-21T00:00:00.000Z',
+        pageCount: 1,
+      },
+    };
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ data, meta: { rawTextLength: 42 } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(<UploadPanel onParsed={onParsed} />);
+    selectPdf(container);
+
+    await waitFor(() => {
+      expect(onParsed).toHaveBeenCalledTimes(1);
+    });
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers['X-API-Token']).toBe('shared-token');
+  });
 });

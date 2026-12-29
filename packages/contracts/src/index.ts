@@ -18,10 +18,24 @@ export const PARSER_METHODS = ['groq', 'rules', 'rules-fallback'] as const;
 
 export type ParserUsed = (typeof PARSER_METHODS)[number];
 
+export const MAX_EXTRACTED_TEXT_CHARS = 60_000;
+/** Giới hạn rộng cho dữ liệu editor/storage; không áp lên schema gửi Groq. */
+export const MAX_CV_FIELD_CHARS = MAX_EXTRACTED_TEXT_CHARS;
+export const MAX_CV_LIST_ITEMS = 500;
+export const MAX_CV_ENTRIES = 100;
+
 const nullableText = z.string().nullable();
 const textList = z
   .array(z.string())
   .describe('Flat array of plain strings. Never put arrays or objects inside this array.');
+
+const boundedText = z.string().max(MAX_CV_FIELD_CHARS);
+const boundedTextList = z
+  .array(boundedText)
+  .max(MAX_CV_LIST_ITEMS)
+  .describe('Flat array of plain strings. Never put arrays or objects inside this array.');
+const boundedEntryList = <T extends z.ZodType>(entry: T) =>
+  z.array(entry).max(MAX_CV_ENTRIES);
 
 /**
  * Provider contract. Every key is required for Groq strict JSON Schema; null
@@ -122,92 +136,92 @@ export type ParsedCv = z.infer<typeof ParsedCvSchema>;
 
 export const ContactLinkSchema = z
   .object({
-    id: z.string().min(1),
-    label: z.string(),
-    url: z.string(),
+    id: z.string().min(1).max(128),
+    label: boundedText,
+    url: boundedText,
   })
   .strict();
 
 export const ContactInfoSchema = z
   .object({
-    fullName: z.string(),
-    headline: z.string(),
-    email: z.string(),
-    phone: z.string(),
-    location: z.string(),
-    links: z.array(ContactLinkSchema),
-    otherDetails: textList,
+    fullName: boundedText,
+    headline: boundedText,
+    email: boundedText,
+    phone: boundedText,
+    location: boundedText,
+    links: boundedEntryList(ContactLinkSchema),
+    otherDetails: boundedTextList,
   })
   .strict();
 
 export const ExperienceItemSchema = z
   .object({
-    id: z.string().min(1),
-    company: z.string(),
-    role: z.string(),
-    location: z.string(),
-    startDate: z.string(),
-    endDate: z.string(),
+    id: z.string().min(1).max(128),
+    company: boundedText,
+    role: boundedText,
+    location: boundedText,
+    startDate: boundedText,
+    endDate: boundedText,
     isCurrent: z.boolean(),
-    highlights: textList,
+    highlights: boundedTextList,
   })
   .strict();
 
 export const EducationItemSchema = z
   .object({
-    id: z.string().min(1),
-    institution: z.string(),
-    degree: z.string(),
-    fieldOfStudy: z.string(),
-    location: z.string(),
-    startDate: z.string(),
-    endDate: z.string(),
+    id: z.string().min(1).max(128),
+    institution: boundedText,
+    degree: boundedText,
+    fieldOfStudy: boundedText,
+    location: boundedText,
+    startDate: boundedText,
+    endDate: boundedText,
     isCurrent: z.boolean(),
-    gpa: z.string(),
-    details: textList,
+    gpa: boundedText,
+    details: boundedTextList,
   })
   .strict();
 
 export const SkillGroupSchema = z
   .object({
-    id: z.string().min(1),
-    category: z.string(),
-    items: textList,
+    id: z.string().min(1).max(128),
+    category: boundedText,
+    items: boundedTextList,
   })
   .strict();
 
 export const ProjectItemSchema = z
   .object({
-    id: z.string().min(1),
-    name: z.string(),
-    role: z.string(),
-    description: z.string(),
-    technologies: textList,
-    highlights: textList,
-    url: z.string(),
-    startDate: z.string(),
-    endDate: z.string(),
+    id: z.string().min(1).max(128),
+    name: boundedText,
+    role: boundedText,
+    description: boundedText,
+    technologies: boundedTextList,
+    highlights: boundedTextList,
+    url: boundedText,
+    startDate: boundedText,
+    endDate: boundedText,
     isCurrent: z.boolean(),
   })
   .strict();
 
 export const AdditionalSectionSchema = z
   .object({
-    id: z.string().min(1),
-    title: z.string(),
-    items: textList,
+    id: z.string().min(1).max(128),
+    title: boundedText,
+    items: boundedTextList,
   })
   .strict();
 
 export const CvDocumentContentSchema = z
   .object({
     contact: ContactInfoSchema,
-    summary: z.string(),
-    experience: z.array(ExperienceItemSchema),
-    education: z.array(EducationItemSchema),
-    skills: z.array(SkillGroupSchema),
-    projects: z.array(ProjectItemSchema),
-    additionalSections: z.array(AdditionalSectionSchema),
+    summary: boundedText,
+    experience: boundedEntryList(ExperienceItemSchema),
+    education: boundedEntryList(EducationItemSchema),
+    skills: boundedEntryList(SkillGroupSchema),
+    projects: boundedEntryList(ProjectItemSchema),
+    additionalSections: boundedEntryList(AdditionalSectionSchema),
   })
   .strict();
 
@@ -215,18 +229,18 @@ export const SectionReviewFlagSchema = z
   .object({
     section: z.enum(SECTION_KEYS),
     needsReview: z.boolean(),
-    reasons: textList,
+    reasons: boundedTextList,
   })
   .strict();
 
 export const ParseMetadataSchema = z
   .object({
-    fileName: z.string(),
+    fileName: z.string().max(1024),
     fileSize: z.number().int().nonnegative(),
     method: z.enum(PARSER_METHODS),
-    warnings: textList,
-    sectionReview: z.array(SectionReviewFlagSchema),
-    parsedAt: z.string(),
+    warnings: boundedTextList,
+    sectionReview: boundedEntryList(SectionReviewFlagSchema),
+    parsedAt: z.string().max(64),
     pageCount: z.number().int().nonnegative(),
   })
   .strict();
@@ -345,7 +359,6 @@ export function createEmptyAdditionalSection(): AdditionalSection {
 export const MAX_FILE_SIZE_MB = 5;
 export const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
 export const MAX_PDF_PAGES = 20;
-export const MAX_EXTRACTED_TEXT_CHARS = 60_000;
 export const PDF_MAGIC_BYTE_WINDOW = 1024;
 
 export const ALLOWED_PDF_MIME_TYPES: ReadonlySet<string> = new Set([
@@ -387,6 +400,7 @@ export const PDF_ERROR_MESSAGES = {
 export const API_ERROR_MESSAGES = {
   INVALID_UPLOAD: 'The upload could not be processed. Please check the file and try again.',
   ORIGIN_NOT_ALLOWED: 'This website is not allowed to access the CV API.',
+  UNAUTHORIZED: 'This API requires a valid access token.',
   RATE_LIMITED: 'Too many uploads. Please wait a little while before trying again.',
   INTERNAL_ERROR: 'Something went wrong while parsing this PDF. Please try again.',
 } as const;

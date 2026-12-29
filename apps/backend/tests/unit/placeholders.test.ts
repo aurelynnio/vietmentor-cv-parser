@@ -56,4 +56,9 @@ describe('isPlaceholderValue (rule-based)', () => {
     expect(isPlaceholderValue('Portfolio (Optional)')).toBe(true);
     expect(isPlaceholderValue('   ')).toBe(true);
   });
+
+  it('keeps real values that merely contain the word optional', () => {
+    expect(isPlaceholderValue('Optional Tours Coordinator')).toBe(false);
+    expect(isPlaceholderValue('Head of Optional Benefits')).toBe(false);
+  });
 });
