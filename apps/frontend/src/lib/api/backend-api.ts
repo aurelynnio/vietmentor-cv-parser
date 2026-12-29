@@ -6,6 +6,12 @@ const WARMUP_TIMEOUT_MS = 75_000;
 
 let pendingWarmup: Promise<boolean> | null = null;
 
+export function getBackendApiAccessToken(): string | null {
+  const token = process.env.NEXT_PUBLIC_API_ACCESS_TOKEN?.trim();
+  if (!token || /[\r\n]/.test(token)) return null;
+  return token;
+}
+
 export function getBackendApiBaseUrl(): string | null {
   const configuredUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
   if (!configuredUrl) return null;

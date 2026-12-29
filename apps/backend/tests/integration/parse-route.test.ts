@@ -190,6 +190,31 @@ describe('POST /api/parse integration', () => {
     });
   });
 
+  it('rejects unexpected multipart fields and extra files with INVALID_UPLOAD', async () => {
+    const withField = await request(app)
+      .post('/api/parse')
+      .field('extra', 'value')
+      .attach('file', Buffer.from(readFixture('sample-cv-en.pdf')), {
+        filename: 'sample-cv-en.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(withField.status).toBe(400);
+    expect(withField.body.error).toMatchObject({ code: 'INVALID_UPLOAD' });
+
+    const withExtraFile = await request(app)
+      .post('/api/parse')
+      .attach('file', Buffer.from(readFixture('sample-cv-en.pdf')), {
+        filename: 'sample-cv-en.pdf',
+        contentType: 'application/pdf',
+      })
+      .attach('extra', Buffer.from(readFixture('sample-cv-en.pdf')), {
+        filename: 'extra.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(withExtraFile.status).toBe(400);
+    expect(withExtraFile.body.error).toMatchObject({ code: 'INVALID_UPLOAD' });
+  });
+
   it('returns 400 INVALID_FILE_TYPE for a non-PDF file', async () => {
     const response = await send(
       makeRequest(pdfFile('notes.txt', new TextEncoder().encode('hello'), 'text/plain')),

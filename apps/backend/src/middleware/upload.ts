@@ -9,7 +9,13 @@ import {
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE },
+  limits: {
+    fileSize: MAX_FILE_SIZE,
+    files: 1,
+    fields: 0,
+    parts: 2,
+    fieldNameSize: 100,
+  },
   // Browsers send UTF-8 filenames in multipart headers; busboy defaults to latin1.
   defParamCharset: 'utf8',
 });

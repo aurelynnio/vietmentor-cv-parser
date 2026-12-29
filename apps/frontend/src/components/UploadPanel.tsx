@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
 import { Check, Circle, FileText, LockKeyhole, RefreshCw, UploadCloud } from 'lucide-react';
 import { AlertBanner, Spinner } from '@/components/ui/StateViews';
 import { Button } from '@/components/ui/Fields';
 import { formatFileSize, validatePdfFile } from '@/lib/validation/file-validation';
 import {
+  getBackendApiAccessToken,
   getBackendApiBaseUrl,
   PARSE_REQUEST_TIMEOUT_MS,
   warmBackendApi,
@@ -21,7 +22,18 @@ const STAGES: Array<{ id: Exclude<ParseStage, 'idle'>; label: string }> = [
   { id: 'processing', label: 'Uploading the PDF and waiting for analysis…' },
 ];
 
-type ParseResponse = { ok: true; data: CVData } | { ok: false; message: string };
+type ParseResponse =
+  | { ok: true; data: CVData }
+  | { ok: false; message: string; retryable: boolean };
+
+interface ParseFailure {
+  message: string;
+  retryable: boolean;
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
 
 const BACKEND_TIMEOUT_MESSAGE =
   'The backend took too long to respond. It may be waking from idle; wait a moment before trying again.';
@@ -60,15 +72,20 @@ async function readParseResponse(response: Response): Promise<ParseResponse> {
         return {
           ok: false,
           message: 'The server returned an incomplete result. Please try again.',
+          retryable: true,
         };
       }
       const parsedError = apiErrorResponseSchema.safeParse(payload);
       if (parsedError.success && parsedError.data.error.message.trim()) {
-        return { ok: false, message: parsedError.data.error.message };
+        return {
+          ok: false,
+          message: parsedError.data.error.message,
+          retryable: isRetryableStatus(response.status),
+        };
       }
     } catch (cause) {
       if (isTimeoutError(cause)) {
-        return { ok: false, message: BACKEND_TIMEOUT_MESSAGE };
+        return { ok: false, message: BACKEND_TIMEOUT_MESSAGE, retryable: true };
       }
       // Fall through to the status-based messages below.
     }
@@ -78,6 +95,7 @@ async function readParseResponse(response: Response): Promise<ParseResponse> {
     return {
       ok: false,
       message: `This file is too large for the server to accept. Please try a smaller PDF (up to ${MAX_FILE_SIZE_MB} MB).`,
+      retryable: false,
     };
   }
   if ([502, 503, 504].includes(response.status)) {
@@ -85,40 +103,61 @@ async function readParseResponse(response: Response): Promise<ParseResponse> {
       ok: false,
       message:
         'The backend is temporarily unavailable or waking from idle. Please try again in a moment.',
+      retryable: true,
     };
   }
+  if (response.status === 429) {
+    return {
+      ok: false,
+      message: 'Too many uploads. Please wait a little while before trying again.',
+      retryable: true,
+    };
+  }
+  const retryable = isRetryableStatus(response.status);
   return {
     ok: false,
-    message: `The server returned an unexpected response (HTTP ${response.status}). Please try again.`,
+    message: retryable
+      ? `The server returned an unexpected response (HTTP ${response.status}). Please try again.`
+      : `The server rejected the request (HTTP ${response.status}). Check the file and choose another PDF.`,
+    retryable,
   };
 }
 
 export function UploadPanel({ onParsed }: { onParsed: (data: CVData) => void }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [stage, setStage] = useState<ParseStage>('idle');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ParseFailure | null>(null);
+  const operationIdRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const isBusy = stage !== 'idle';
   const activeStageIndex = STAGES.findIndex((item) => item.id === stage);
 
   const processFile = async (file: File) => {
+    const operationId = ++operationIdRef.current;
+    abortRef.current?.abort();
+    abortRef.current = null;
+
     setError(null);
     setSelectedFile(file);
     setStage('validating');
 
     const validation = await validatePdfFile(file);
+    if (operationIdRef.current !== operationId) return;
     if (!validation.ok) {
       setStage('idle');
-      setError(validation.message);
+      setError({ message: validation.message, retryable: false });
       return;
     }
 
     const apiBaseUrl = getBackendApiBaseUrl();
     if (!apiBaseUrl) {
       setStage('idle');
-      setError(
-        'The backend URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild the frontend.',
-      );
+      setError({
+        message:
+          'The backend URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild the frontend.',
+        retryable: false,
+      });
       return;
     }
 
@@ -127,35 +166,54 @@ export function UploadPanel({ onParsed }: { onParsed: (data: CVData) => void }) 
 
     void warmBackendApi();
     setStage('processing');
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const accessToken = getBackendApiAccessToken();
     let response: Response;
     try {
       response = await fetch(new URL('/api/parse', apiBaseUrl), {
         method: 'POST',
         body: formData,
-        signal: AbortSignal.timeout(PARSE_REQUEST_TIMEOUT_MS),
+        headers: accessToken ? { 'X-API-Token': accessToken } : undefined,
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(PARSE_REQUEST_TIMEOUT_MS),
+        ]),
       });
     } catch (cause) {
+      if (abortRef.current === controller) abortRef.current = null;
+      if (operationIdRef.current !== operationId || controller.signal.aborted) return;
       setStage('idle');
-      setError(isTimeoutError(cause) ? BACKEND_TIMEOUT_MESSAGE : BACKEND_UNREACHABLE_MESSAGE);
+      setError({
+        message: isTimeoutError(cause) ? BACKEND_TIMEOUT_MESSAGE : BACKEND_UNREACHABLE_MESSAGE,
+        retryable: true,
+      });
       return;
     }
+
+    if (operationIdRef.current !== operationId) return;
 
     let result: ParseResponse;
     try {
       result = await readParseResponse(response);
     } catch (cause) {
+      if (abortRef.current === controller) abortRef.current = null;
+      if (operationIdRef.current !== operationId || controller.signal.aborted) return;
       setStage('idle');
-      setError(
-        isTimeoutError(cause)
+      setError({
+        message: isTimeoutError(cause)
           ? BACKEND_TIMEOUT_MESSAGE
           : `The server returned an unexpected response (HTTP ${response.status}). Please try again.`,
-      );
+        retryable: true,
+      });
       return;
     }
+    if (abortRef.current === controller) abortRef.current = null;
 
+    if (operationIdRef.current !== operationId) return;
     if (!result.ok) {
       setStage('idle');
-      setError(result.message);
+      setError({ message: result.message, retryable: result.retryable });
       return;
     }
 
@@ -165,20 +223,37 @@ export function UploadPanel({ onParsed }: { onParsed: (data: CVData) => void }) 
   };
 
   const handleUseSampleCv = async () => {
+    if (isBusy) return;
+    const operationId = ++operationIdRef.current;
+    abortRef.current?.abort();
+    abortRef.current = null;
     setError(null);
     setStage('validating');
     try {
       const response = await fetch('/samples/sample-cv-en.pdf');
       if (!response.ok) throw new Error('Sample file is unavailable.');
-      const file = new File([await response.arrayBuffer()], 'sample-cv-en.pdf', {
+      const bytes = await response.arrayBuffer();
+      if (operationIdRef.current !== operationId) return;
+      const file = new File([bytes], 'sample-cv-en.pdf', {
         type: 'application/pdf',
       });
-      setStage('idle');
       await processFile(file);
     } catch {
+      if (operationIdRef.current !== operationId) return;
       setStage('idle');
-      setError('Could not load the sample CV. Please upload a PDF from your device.');
+      setError({
+        message: 'Could not load the sample CV. Please upload a PDF from your device.',
+        retryable: false,
+      });
     }
+  };
+
+  const handleCancelParse = () => {
+    operationIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStage('idle');
+    setError(null);
   };
 
   const { getInputProps, getRootProps, isDragActive, open } = useDropzone({
@@ -190,7 +265,7 @@ export function UploadPanel({ onParsed }: { onParsed: (data: CVData) => void }) 
       setError(null);
       if (fileRejections.length > 0) {
         setSelectedFile(fileRejections[0].file);
-        setError(rejectionMessage(fileRejections[0]));
+        setError({ message: rejectionMessage(fileRejections[0]), retryable: false });
         return;
       }
       const [file] = acceptedFiles;
@@ -199,6 +274,9 @@ export function UploadPanel({ onParsed }: { onParsed: (data: CVData) => void }) 
   });
 
   const handleChooseAnother = () => {
+    operationIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
     setSelectedFile(null);
     setError(null);
     setStage('idle');
@@ -306,6 +384,12 @@ export function UploadPanel({ onParsed }: { onParsed: (data: CVData) => void }) 
                 );
               })}
             </ol>
+
+            <div className="mt-4 flex justify-end">
+              <Button variant="secondary" onClick={handleCancelParse}>
+                Cancel
+              </Button>
+            </div>
           </div>
         ) : null}
 
@@ -316,7 +400,7 @@ export function UploadPanel({ onParsed }: { onParsed: (data: CVData) => void }) 
             className="mt-4"
             action={
               <>
-                {selectedFile ? (
+                {error.retryable && selectedFile ? (
                   <Button variant="secondary" onClick={() => void processFile(selectedFile)}>
                     <RefreshCw className="h-4 w-4" aria-hidden="true" />
                     Try again
@@ -328,7 +412,7 @@ export function UploadPanel({ onParsed }: { onParsed: (data: CVData) => void }) 
               </>
             }
           >
-            <p className="break-words">{error}</p>
+            <p className="break-words">{error.message}</p>
           </AlertBanner>
         ) : null}
       </section>

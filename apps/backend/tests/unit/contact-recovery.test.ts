@@ -41,6 +41,13 @@ describe('recoverContactFromSource', () => {
     expect(recovered.links.map((link) => link.url)).toContain('https://jane.example.com/');
   });
 
+  it('recovers an internationalized email address', () => {
+    const recovered = recoverContactFromSource(
+      ['Jane Doe', 'nguyễn.văn@exämple.com', 'EXPERIENCE', 'Engineer.'].join('\n'),
+    );
+    expect(recovered.email).toBe('nguyễn.văn@exämple.com');
+  });
+
   it('returns empty contact for a CV without contact details', () => {
     const recovered = recoverContactFromSource(
       ['EXPERIENCE', 'Engineer at Acme from 2020 to 2023.'].join('\n'),

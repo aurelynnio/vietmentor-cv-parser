@@ -21,4 +21,20 @@ describe('URL and email validation', () => {
     expect(isValidEmail('a@.example.com')).toBe(false);
     expect(isValidEmail('alex.morgan@example.com')).toBe(true);
   });
+
+  it('accepts international and punycode email addresses while rejecting garbage', () => {
+    expect(isValidEmail('nguyen.van@example.com')).toBe(true);
+    expect(isValidEmail('user+tag@example.co.uk')).toBe(true);
+    expect(isValidEmail('nguyễn.văn@exämple.com')).toBe(true);
+    expect(isValidEmail('user@xn--bcher-kva.example')).toBe(true);
+
+    expect(isValidEmail('a@b')).toBe(false);
+    expect(isValidEmail('a@example..com')).toBe(false);
+    expect(isValidEmail('a@example.com.')).toBe(false);
+    expect(isValidEmail('.a@example.com')).toBe(false);
+    expect(isValidEmail('a..b@example.com')).toBe(false);
+    expect(isValidEmail('a@b@example.com')).toBe(false);
+    expect(isValidEmail('name@example.com ')).toBe(true);
+    expect(isValidEmail(' two words@example.com')).toBe(false);
+  });
 });

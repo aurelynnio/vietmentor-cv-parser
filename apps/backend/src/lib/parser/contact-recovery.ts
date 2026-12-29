@@ -1,4 +1,4 @@
-import { createId, type ContactInfo } from '@cv/contracts';
+import { createId, isValidEmail, type ContactInfo } from '@cv/contracts';
 import { extractFirstValidUrl } from '../url-utils';
 import { extractContactZone, foldText } from './fallback/sections';
 import { linkLabelFor } from './fallback/link-label';
@@ -9,7 +9,7 @@ export interface RecoveredContact {
   links: ContactInfo['links'];
 }
 
-const EMAIL_PATTERN = /[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/gi;
+const EMAIL_PATTERN = /[\p{L}\p{N}._%+-]+@(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]{2,}/gu;
 const PHONE_PATTERN = /\+?\d[\d ()-]{7,}\d/g;
 const URL_PATTERN = /(?:https?:\/\/)?(?:www\.)?[\w-]+(?:\.[\w-]+)+(?:\/[\w./?%&=+#-]*)?/gi;
 
@@ -22,9 +22,11 @@ const URL_PATTERN = /(?:https?:\/\/)?(?:www\.)?[\w-]+(?:\.[\w-]+)+(?:\/[\w./?%&=
  * @returns Email hoặc chuỗi rỗng.
  */
 function recoverEmail(zone: string): string {
-  const match = EMAIL_PATTERN.exec(zone);
   EMAIL_PATTERN.lastIndex = 0;
-  return match ? match[0] : '';
+  for (const match of zone.matchAll(EMAIL_PATTERN)) {
+    if (isValidEmail(match[0])) return match[0];
+  }
+  return '';
 }
 
 /**

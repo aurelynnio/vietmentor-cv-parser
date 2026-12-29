@@ -42,7 +42,7 @@ export function normalizeLlmContent(parsed: ParsedCv): CVContent {
       .map((link) => ({
         id: createId(),
         label: clean(link.label),
-        url: extractFirstValidUrl(clean(link.url)) || clean(link.url),
+        url: extractFirstValidUrl(clean(link.url)),
       }))
       .filter((link) => link.label || link.url),
     otherDetails: cleanList(parsed.contact.otherDetails),
@@ -97,7 +97,7 @@ export function normalizeLlmContent(parsed: ParsedCv): CVContent {
       description: clean(item.description),
       technologies: cleanList(item.technologies),
       highlights: cleanList(item.highlights),
-      url: extractFirstValidUrl(rawUrl) || rawUrl,
+      url: extractFirstValidUrl(rawUrl),
       startDate: clean(item.startDate),
       endDate: isCurrent && isPresentMarker(clean(item.endDate)) ? '' : clean(item.endDate),
       isCurrent,

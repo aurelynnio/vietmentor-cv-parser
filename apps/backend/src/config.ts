@@ -4,6 +4,8 @@ export interface BackendConfig {
   llmTimeoutMs: number;
 }
 
+const MAX_TRUST_PROXY_HOPS = 10;
+
 function optionalInteger(
   name: string,
   value: string | undefined,
@@ -35,15 +37,19 @@ export function getBackendConfig(
     1,
     Number.MAX_SAFE_INTEGER,
   );
+  // Render đặt sau một reverse proxy; tự nhận diện để rate limit theo IP thật
+  // ngay cả khi quên TRUST_PROXY_HOPS. Thiết lập tường minh luôn thắng.
+  const isRender = env.RENDER === 'true' || Boolean(env.RENDER_SERVICE_ID?.trim());
+  const defaultTrustProxyHops = isRender ? 1 : 0;
 
   return {
     port: configuredPort,
     trustProxyHops: optionalInteger(
       'TRUST_PROXY_HOPS',
       env.TRUST_PROXY_HOPS,
+      defaultTrustProxyHops,
       0,
-      0,
-      Number.MAX_SAFE_INTEGER,
+      MAX_TRUST_PROXY_HOPS,
     ),
     llmTimeoutMs: Math.min(configuredTimeout, 60_000),
   };

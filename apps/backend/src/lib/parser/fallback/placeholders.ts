@@ -41,7 +41,11 @@ export function isPlaceholderValue(value: string): boolean {
   if (!trimmed) return true;
   // Ghi chú kỹ thuật trong template, ví dụ "Name (14pt-16pt font)".
   if (/\(.*font.*\)/i.test(trimmed)) return true;
-  if (/\boptional\b/i.test(trimmed)) return true;
+  // Chỉ coi "optional" là placeholder khi là nhãn đánh dấu hoặc chú thích
+  // trong ngoặc (ví dụ "Optional", "(optional)", "Portfolio (Optional)"),
+  // không loại dữ liệu thật như "Optional Tours Coordinator".
+  if (/^[\s([{-]*optional[\s)\]}.-]*$/i.test(trimmed)) return true;
+  if (/[([{]\s*optional\s*[)\]}]\s*$/i.test(trimmed)) return true;
   // Fold bỏ dấu để regex không dấu hoạt động với mọi dạng NFC/NFD.
   const folded = foldText(trimmed);
   // Nhãn dính kiểu "ho va ten"/"sodienthoai" cũng phải bị bắt.
